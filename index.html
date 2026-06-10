@@ -1,0 +1,3708 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>华师大岁月 | 2026 校园月历</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;700;900&family=Patrick+Hand&family=Varela+Round&display=swap');
+
+        :root {
+            --paper-default: #fcfaf7;
+            --ink-color: #3e3a36;
+            --ecnu-red: #8b262a;
+            --moments-bg: #f9f9f7;
+            /* 与 photos/campus-01.png（1024×711）一致，避免底图被裁切 */
+            --campus-photo-aspect: 1024 / 711;
+            --ecnu-card-max-w: 400px;
+            /* 录屏用整体缩放，可改 0.85~1 */
+            --record-ui-scale: 0.9;
+        }
+
+        /* 莫兰迪色系随季节切换（变量挂在 main-stage 上，左侧日历与月份竖条共用） */
+        .main-stage.morandi-winter {
+            --journal-paper: #e3e6ee;
+            --journal-ink: #4a4e56;
+            --journal-muted: #7a7f88;
+            --journal-line: #5a5f68;
+            --journal-cell-bg: rgba(255, 255, 255, 0.52);
+            --journal-accent: #8b7a8c;
+            --journal-paper-glow: rgba(255, 255, 255, 0.35);
+        }
+
+        .main-stage.morandi-spring {
+            --journal-paper: #e6ebe4;
+            --journal-ink: #4d524c;
+            --journal-muted: #7c827b;
+            --journal-line: #5f655e;
+            --journal-cell-bg: rgba(255, 255, 255, 0.5);
+            --journal-accent: #7d8f7a;
+            --journal-paper-glow: rgba(255, 255, 255, 0.4);
+        }
+
+        .main-stage.morandi-summer {
+            --journal-paper: #e2eaec;
+            --journal-ink: #455055;
+            --journal-muted: #737d82;
+            --journal-line: #586268;
+            --journal-cell-bg: rgba(255, 255, 255, 0.48);
+            --journal-accent: #6d8a95;
+            --journal-paper-glow: rgba(255, 255, 255, 0.38);
+        }
+
+        .main-stage.morandi-autumn {
+            --journal-paper: #ebe5df;
+            --journal-ink: #524a44;
+            --journal-muted: #837970;
+            --journal-line: #665c54;
+            --journal-cell-bg: rgba(255, 255, 255, 0.5);
+            --journal-accent: #9a7b6a;
+            --journal-paper-glow: rgba(255, 255, 255, 0.32);
+        }
+
+        body {
+            font-family: 'Noto Serif SC', serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            min-height: 100vh;
+            min-height: 100dvh;
+            overflow-x: auto;
+            overflow-y: auto;
+            background-color: #e0e2e6;
+            padding: 8px 10px 10px;
+            box-sizing: border-box;
+        }
+
+        .ecnu-page-shell {
+            width: min(100vw - 20px, var(--ecnu-card-max-w));
+            max-width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            box-sizing: border-box;
+            padding: 0;
+            zoom: var(--record-ui-scale);
+        }
+
+        /* 竖向长方形白卡：统一包裹校园图 + 月历 */
+        .main-stage.ecnu-portrait-card {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            width: 100%;
+            height: auto;
+            min-height: 0;
+            max-height: none;
+            margin: 0;
+            padding: 10px 12px 12px;
+            gap: 0;
+            z-index: 10;
+            box-sizing: border-box;
+            background: #fff;
+            border-radius: 18px;
+            border: 1px solid rgba(255, 255, 255, 0.9);
+            box-shadow:
+                0 4px 0 rgba(255, 255, 255, 0.65) inset,
+                0 28px 64px -28px rgba(55, 65, 90, 0.22);
+            overflow: hidden;
+        }
+
+        .ecnu-portrait-card .photo-section.photo-panel {
+            flex: 0 0 auto;
+            width: 100%;
+        }
+
+        .ecnu-portrait-card .photo-container {
+            width: 100%;
+            height: auto;
+            aspect-ratio: var(--campus-photo-aspect);
+            min-height: 0;
+            max-height: none;
+            border-radius: 14px;
+            box-shadow: inset 0 0 0 1px rgba(51, 85, 153, 0.08);
+        }
+
+        .ecnu-portrait-card .calendar-section--simple.card-component {
+            flex: 0 1 auto;
+            align-self: stretch;
+            width: 100%;
+            margin-top: 8px;
+            border-radius: 0;
+            box-shadow: none;
+            border: none;
+        }
+
+        .card-component {
+            flex: 1;
+            min-width: 0;
+            min-height: 0;
+            position: relative;
+            overflow: hidden;
+            border-radius: 12px;
+            box-shadow: 0 35px 80px -15px rgba(0, 0, 0, 0.15);
+            background: white;
+            transition: all 0.5s ease;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .calendar-section {
+            background: var(--journal-paper);
+            background-image:
+                radial-gradient(ellipse 130% 90% at 12% -15%, var(--journal-paper-glow) 0%, transparent 52%),
+                radial-gradient(ellipse 100% 70% at 100% 105%, rgba(0, 0, 0, 0.03) 0%, transparent 42%);
+            flex-direction: column;
+            padding: 20px 20px 16px;
+            border-right: none;
+            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+            min-height: 0;
+            color: var(--journal-ink);
+            font-family: 'Noto Sans SC', 'Noto Serif SC', sans-serif;
+            transition: background-color 0.55s ease, color 0.45s ease;
+        }
+
+        .calendar-top {
+            flex-shrink: 0;
+        }
+
+        .calendar-grid-wrap {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 22px 6px 28px;
+            box-sizing: border-box;
+        }
+
+        .calendar-footer {
+            flex-shrink: 0;
+            padding-top: 12px;
+            margin-top: 4px;
+            border-top: 1px dashed rgba(0, 0, 0, 0.1);
+            color: var(--journal-muted);
+            font-size: 10px;
+            letter-spacing: 0.1em;
+        }
+
+        /* —— 月历（参考图一：周一为首、衬线月份、周末蓝色、农历小字） —— */
+        .calendar-section--simple {
+            background: transparent !important;
+            background-image: none !important;
+            box-shadow: none !important;
+            color: #333;
+            font-family: 'Varela Round', 'Noto Sans SC', sans-serif;
+            padding: 0 2px 4px;
+        }
+
+        .calendar-top--simple {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+            flex: 0 1 auto;
+            min-height: 0;
+        }
+
+        .ecnu-portrait-card > .card-component {
+            flex: 0 0 auto;
+            box-shadow: none;
+            border-radius: 0;
+            background: transparent;
+            overflow: visible;
+        }
+
+        .simple-cal-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            padding: 0 2px 4px;
+            margin-bottom: 0;
+        }
+
+        #cal-month-en {
+            font-size: clamp(1.45rem, 3.4vw, 1.95rem);
+            font-weight: 700;
+            color: #335599;
+            letter-spacing: 0.02em;
+            line-height: 1;
+            font-family: 'Noto Serif SC', 'Times New Roman', serif;
+        }
+
+        #cal-month-num {
+            font-size: clamp(1.05rem, 2.4vw, 1.35rem);
+            font-weight: 600;
+            color: #335599;
+            line-height: 1;
+            opacity: 0.95;
+            font-family: 'Noto Serif SC', 'Times New Roman', serif;
+        }
+
+        .calendar-grid-wrap--simple {
+            padding: 2px 0 4px;
+            align-items: flex-start;
+            flex: 0 1 auto;
+            min-height: 0;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .simple-weekday {
+            text-align: center;
+            font-size: clamp(8px, 2.2vw, 10px);
+            font-weight: 600;
+            color: #111;
+            padding: 2px 0 4px;
+            letter-spacing: 0.06em;
+            font-family: 'Noto Sans SC', system-ui, sans-serif;
+            text-transform: uppercase;
+        }
+
+        .simple-weekday.simple-weekday--wknd {
+            color: #111;
+        }
+
+        .simple-cell {
+            position: relative;
+            aspect-ratio: 1;
+            width: 100%;
+            max-width: none;
+            margin: 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 2px 1px 1px;
+            box-sizing: border-box;
+            border-radius: 6px;
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            cursor: default;
+            transition: background 0.15s ease;
+        }
+
+        .simple-cell.day-clickable {
+            cursor: pointer;
+        }
+
+        .simple-cell.day-clickable:hover {
+            background: rgba(0, 0, 0, 0.04);
+        }
+
+        .simple-cell-placeholder {
+            aspect-ratio: 1;
+            width: 100%;
+            max-width: none;
+            margin: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .simple-fest-floral {
+            display: none !important;
+        }
+
+        .simple-cell-inner {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            text-align: center;
+            gap: 1px;
+            min-height: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .simple-cell-inner--sprite {
+            justify-content: center;
+            align-items: center;
+            gap: 0;
+            padding: 2px;
+        }
+
+        .simple-cell-thumb {
+            flex: 1 1 auto;
+            width: 100%;
+            min-height: 0;
+            max-height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .simple-cell-thumb img {
+            width: min(92%, 34px);
+            height: min(92%, 34px);
+            object-fit: contain;
+            display: block;
+            filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.12));
+            pointer-events: none;
+        }
+
+        .simple-cell.has-jimeng-sprite {
+            padding-top: 2px;
+            padding-bottom: 1px;
+        }
+
+        .simple-day {
+            font-size: clamp(14px, 4.1vw, 18px);
+            font-weight: 600;
+            color: #111;
+            line-height: 1.15;
+            position: relative;
+            font-family: 'Noto Sans SC', system-ui, sans-serif;
+            flex-shrink: 0;
+        }
+
+        .simple-day.simple-day--cell-bottom {
+            font-size: clamp(9px, 2.5vw, 11px);
+            font-weight: 600;
+            line-height: 1.1;
+            opacity: 0.88;
+        }
+
+        .simple-day.simple-day--weekend {
+            color: #111;
+        }
+
+        .simple-sub {
+            font-size: clamp(8px, 2.15vw, 10px);
+            line-height: 1.2;
+            color: #111;
+            max-width: 100%;
+            word-break: keep-all;
+            font-family: 'Noto Sans SC', system-ui, sans-serif;
+        }
+
+        .simple-sub.simple-sub--weekend {
+            color: #111;
+        }
+
+        .simple-cell--fest .simple-sub {
+            color: #111;
+            font-weight: 600;
+        }
+
+        .simple-record-dot {
+            display: block;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            margin: 2px 0 1px;
+            flex-shrink: 0;
+            box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85);
+        }
+
+        .simple-cal-year-foot {
+            text-align: center;
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 0.28em;
+            color: #333;
+            padding: 4px 0 0;
+            font-family: 'Noto Sans SC', system-ui, sans-serif;
+        }
+
+        .simple-cal-footer {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            align-items: end;
+            gap: 4px 8px;
+            padding-top: 2px;
+            margin-top: 0;
+            border-top: 1px solid rgba(0, 0, 0, 0.06);
+        }
+
+        .simple-cal-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 8px 12px;
+            padding: 0;
+            border: none;
+            min-width: 0;
+            grid-column: 1;
+        }
+
+        .simple-month-pager {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            padding: 0 0 1px;
+            grid-column: 2;
+            align-self: end;
+            justify-self: end;
+        }
+
+        .simple-pager-btn {
+            width: 22px;
+            height: 20px;
+            border-radius: 5px;
+            border: 1px solid rgba(0, 0, 0, 0.1);
+            background: #fafafa;
+            color: #666;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            transition: background 0.15s, border-color 0.15s;
+        }
+
+        .simple-pager-btn:hover:not(:disabled) {
+            background: #fff;
+            border-color: #335599;
+            color: #335599;
+        }
+
+        .simple-pager-btn:disabled {
+            opacity: 0.28;
+            cursor: not-allowed;
+        }
+
+        .simple-btn-moments {
+            font-family: 'Noto Sans SC', 'Varela Round', sans-serif;
+            font-size: 10px;
+            letter-spacing: 0.12em;
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1px solid #335599;
+            background: #fff;
+            color: #335599;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .simple-btn-moments:hover {
+            background: #335599;
+            color: #fff;
+        }
+
+        .simple-btn-ghost {
+            font-family: 'Noto Sans SC', sans-serif;
+            font-size: 10px;
+            padding: 6px 10px;
+            border: none;
+            background: transparent;
+            color: #999;
+            cursor: pointer;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        .simple-btn-ghost:hover {
+            color: #555;
+        }
+
+        .simple-jimeng-status {
+            font-size: 8px;
+            color: #aaa;
+            text-align: center;
+            margin: 2px 0 0;
+            min-height: 1.2em;
+            letter-spacing: 0.02em;
+        }
+
+        .simple-jimeng-status.simple-jimeng-status--ok {
+            color: #6a8f6a;
+        }
+
+        .simple-jimeng-status.simple-jimeng-status--warn {
+            color: #c67a4a;
+        }
+
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        /* —— 手账页眉：一行三栏 —— 月 | 节气 | TO DO —— */
+        .journal-header {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+        }
+
+        .journal-header-row1 {
+            display: grid;
+            grid-template-columns: minmax(76px, 92px) minmax(0, 1fr) minmax(128px, 188px);
+            gap: 12px 14px;
+            align-items: start;
+        }
+
+        .journal-header-left {
+            flex-shrink: 0;
+        }
+
+        .journal-header-terms {
+            min-width: 0;
+            padding: 2px 12px 0;
+            border-left: 1px solid rgba(0, 0, 0, 0.07);
+            border-right: 1px solid rgba(0, 0, 0, 0.07);
+            text-align: center;
+        }
+
+        .journal-header-terms .journal-terms-label {
+            margin-bottom: 5px;
+        }
+
+        .journal-header-terms .journal-terms-body {
+            text-align: left;
+        }
+
+        .journal-header-terms .journal-terms-body > div + div {
+            margin-top: 4px;
+        }
+
+        .journal-year {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--journal-muted);
+            letter-spacing: 0.12em;
+            line-height: 1.3;
+            margin-bottom: 4px;
+        }
+
+        .journal-month-big {
+            font-size: clamp(2.4rem, 6.5vw, 3.1rem);
+            font-weight: 700;
+            line-height: 1;
+            color: var(--journal-line);
+            letter-spacing: -0.02em;
+            font-family: 'Noto Sans SC', sans-serif;
+        }
+
+        .journal-todo-panel {
+            min-width: 0;
+        }
+
+        .journal-todo-title {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.28em;
+            color: var(--journal-line);
+            margin-bottom: 8px;
+            font-family: 'Patrick Hand', cursive;
+            opacity: 0.9;
+        }
+
+        .journal-todo-list {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .journal-todo-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 22px;
+        }
+
+        .journal-check {
+            width: 12px;
+            height: 12px;
+            border: 2px solid var(--journal-line);
+            border-radius: 2px 3px 2px 2px;
+            flex-shrink: 0;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.35);
+            transform: rotate(-1deg);
+            box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.06);
+        }
+
+        .journal-check.checked {
+            background: var(--journal-line);
+            position: relative;
+        }
+
+        .journal-check.checked::after {
+            content: '✓';
+            position: absolute;
+            left: 0;
+            top: -3px;
+            font-size: 11px;
+            color: #fff;
+            line-height: 1;
+        }
+
+        .journal-todo-input {
+            flex: 1;
+            min-width: 0;
+            border: none;
+            border-bottom: 1px dashed rgba(0, 0, 0, 0.14);
+            background: transparent;
+            font-size: 11px;
+            color: var(--journal-ink);
+            padding: 3px 0 4px;
+            font-family: 'Noto Sans SC', sans-serif;
+        }
+
+        .journal-todo-input::placeholder {
+            color: var(--journal-muted);
+            opacity: 0.55;
+        }
+
+        .journal-todo-input:focus {
+            outline: none;
+            border-bottom-color: var(--journal-accent);
+        }
+
+        .journal-terms-label {
+            font-size: 8.5px;
+            letter-spacing: 0.22em;
+            color: var(--journal-muted);
+            margin-bottom: 4px;
+        }
+
+        .journal-terms-body {
+            font-size: 10px;
+            line-height: 1.5;
+            color: var(--journal-line);
+        }
+
+        .journal-terms-body .term-name {
+            font-weight: 600;
+            margin-right: 4px;
+        }
+
+        .journal-terms-body .term-poem {
+            color: var(--journal-muted);
+            font-size: 9px;
+            display: block;
+            margin-top: 1px;
+        }
+
+        .calendar-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-top: 8px;
+            flex-wrap: wrap;
+        }
+
+        .btn-moments-ghost {
+            font-size: 9px;
+            letter-spacing: 0.06em;
+            padding: 6px 10px;
+            opacity: 0.9;
+        }
+
+        .jimeng-global-status {
+            font-size: 10px;
+            color: var(--journal-muted);
+            margin: 4px 0 0;
+            min-height: 1.35em;
+            text-align: right;
+            letter-spacing: 0.02em;
+        }
+
+        .btn-moments {
+            font-family: 'Noto Sans SC', sans-serif;
+            font-size: 10px;
+            letter-spacing: 0.12em;
+            padding: 7px 12px;
+            border-radius: 8px 10px 8px 9px;
+            border: 2px solid var(--journal-line);
+            background: rgba(255, 255, 255, 0.65);
+            color: var(--journal-line);
+            cursor: pointer;
+            transition: background 0.2s, transform 0.15s;
+            box-shadow: 2px 2px 0 rgba(93, 64, 55, 0.12);
+        }
+
+        .btn-moments:hover {
+            background: var(--journal-line);
+            color: #fff;
+            transform: translate(-1px, -1px);
+        }
+
+        .jimeng-result-overlay {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: 1;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.55s ease;
+        }
+
+        .jimeng-result-overlay.is-visible {
+            opacity: 1;
+        }
+
+        /* 「半透明整图」：仍用整图叠层，但可透视到底图（模型仍可能改动画面，仅显示上保留底图可见） */
+        .jimeng-result-overlay.is-visible.jimeng-result-overlay--ghost {
+            opacity: 0.4;
+        }
+
+        .card-component.photo-panel {
+            background: transparent;
+            box-shadow: none;
+        }
+
+        .photo-section {
+            background: transparent;
+            flex: 1;
+            display: flex;
+            align-items: stretch;
+            justify-content: center;
+            padding: 0;
+            min-height: 0;
+        }
+
+        .photo-container {
+            flex: 1;
+            width: 100%;
+            min-height: 280px;
+            position: relative;
+            z-index: 0;
+            background: #1a1a1a;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.18);
+        }
+
+        /* 当月即梦小图叠在底图上，可拖动 */
+        .jimeng-sprites-layer {
+            position: absolute;
+            inset: 0;
+            z-index: 40;
+            pointer-events: none;
+        }
+
+        .jimeng-sprites-layer.jimeng-sprites-layer--active {
+            pointer-events: auto;
+        }
+
+        .jimeng-sprite-item {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            transform: translate(-50%, -50%);
+            cursor: grab;
+            touch-action: none;
+            z-index: 1;
+        }
+
+        .jimeng-sprite-item:active {
+            cursor: grabbing;
+        }
+
+        .jimeng-sprite-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+            pointer-events: none;
+            filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+        }
+
+        /* 即梦整图叠层（未勾选「小图」模式时使用） */
+        .jimeng-drag-host {
+            position: absolute;
+            inset: 0;
+            z-index: 45;
+            pointer-events: none;
+        }
+
+        .jimeng-drag-inner {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .photo-layer {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 1s cubic-bezier(0.4, 0, 0.2, 1), transform 1.2s ease;
+            transform: scale(1.04);
+        }
+
+        .photo-layer.active {
+            opacity: 1;
+            transform: scale(1);
+            z-index: 10;
+            pointer-events: auto;
+        }
+
+        .season-bg {
+            position: absolute;
+            inset: 0;
+            z-index: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .season-bg::after {
+            content: attr(data-tip);
+            position: absolute;
+            bottom: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            max-width: 90%;
+            text-align: center;
+            font-size: 13px;
+            color: rgba(255,255,255,0.85);
+            text-shadow: 0 1px 8px rgba(0,0,0,0.35);
+            letter-spacing: 0.15em;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .photo-layer[data-scene-layer="winter"] .season-bg {
+            background: linear-gradient(165deg, #c5d4e8 0%, #8fa8c4 40%, #5c6f8a 100%);
+        }
+        .photo-layer[data-scene-layer="spring"] .season-bg {
+            background: linear-gradient(165deg, #d4f0e4 0%, #7ec9a9 45%, #3d8b6e 100%);
+        }
+        .photo-layer[data-scene-layer="summer"] .season-bg {
+            background: linear-gradient(165deg, #fff3d6 0%, #7ec8f0 50%, #2a7ab8 100%);
+        }
+        .photo-layer[data-scene-layer="autumn"] .season-bg {
+            background: linear-gradient(165deg, #ffd9a8 0%, #e07c3e 50%, #8b3a1f 100%);
+        }
+
+        .season-bg svg {
+            width: min(88%, 520px);
+            height: auto;
+            opacity: 0.35;
+            filter: drop-shadow(0 12px 24px rgba(0,0,0,0.15));
+        }
+
+        .loader {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            margin: -20px 0 0 -20px;
+            width: 40px;
+            height: 40px;
+            border: 2px solid rgba(255,255,255,0.35);
+            border-top: 2px solid var(--ecnu-red);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            z-index: 2;
+        }
+
+        .photo-layer img.season-photo {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center center;
+            display: block;
+            z-index: 1;
+        }
+
+        .photo-layer img.season-photo.is-loaded {
+            z-index: 3;
+        }
+
+        .side-tabs {
+            position: absolute;
+            left: -62px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            z-index: 50;
+        }
+
+        .side-tab {
+            width: 52px;
+            height: 36px;
+            background: var(--journal-paper);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px 10px 8px 9px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            border: 2px solid rgba(93, 64, 55, 0.2);
+            box-shadow: 2px 2px 0 rgba(93, 64, 55, 0.08);
+            transition: all 0.3s;
+            color: var(--journal-muted);
+        }
+
+        .side-tab.active {
+            background: var(--journal-line);
+            color: var(--journal-paper) !important;
+            border-color: var(--journal-line);
+            transform: translateX(18px);
+        }
+
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 7px 5px;
+            margin-top: 0;
+            width: 100%;
+            max-width: 100%;
+        }
+
+        .calendar-section--simple .calendar-grid.simple-cal-grid {
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            width: 100%;
+            max-width: 100%;
+            margin-left: 0;
+            margin-right: 0;
+            justify-content: stretch;
+            gap: 5px 3px;
+            box-sizing: border-box;
+        }
+
+        .journal-weekday {
+            font-family: 'Patrick Hand', 'Caveat', cursive;
+            font-size: 11px;
+            color: var(--journal-muted);
+            text-align: center;
+            padding: 2px 0 8px;
+            line-height: 1.15;
+            opacity: 0.92;
+        }
+
+        .journal-weekday span {
+            display: inline-block;
+            transform: rotate(-0.5deg);
+        }
+
+        .journal-cell {
+            min-height: 72px;
+            aspect-ratio: 1;
+            max-height: 96px;
+            box-sizing: border-box;
+            padding: 5px 5px 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            justify-content: flex-start;
+            background: var(--journal-cell-bg);
+            border: 2px solid var(--journal-line);
+            border-radius: 10px 14px 11px 12px;
+            box-shadow:
+                2px 2px 0 rgba(93, 64, 55, 0.08),
+                inset 0 1px 0 rgba(255, 255, 255, 0.9);
+            position: relative;
+            cursor: default;
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+
+        .journal-cell-main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            min-height: 0;
+            padding: 2px 4px 3px;
+            gap: 3px;
+        }
+
+        .journal-cell-placeholder {
+            min-height: 0;
+            aspect-ratio: 1;
+            max-height: 92px;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .journal-cell.day-clickable {
+            cursor: pointer;
+        }
+
+        .journal-cell.day-clickable:hover {
+            transform: scale(1.02) rotate(-0.3deg);
+            box-shadow:
+                3px 4px 0 rgba(93, 64, 55, 0.1),
+                inset 0 1px 0 rgba(255, 255, 255, 0.95);
+        }
+
+        .journal-cell.day-clickable:active {
+            transform: scale(0.98);
+        }
+
+        .journal-cell.has-memory {
+            border-color: #6b4c3e;
+            background: rgba(255, 252, 245, 0.92);
+        }
+
+        .journal-cell.has-memory::before {
+            content: '';
+            position: absolute;
+            top: 4px;
+            right: 5px;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--ecnu-red);
+            opacity: 0.75;
+        }
+
+        .journal-cell.journal-cell--hero {
+            box-shadow:
+                0 0 0 2px var(--journal-line),
+                inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+        }
+
+        .journal-date-num {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--journal-line);
+            line-height: 1.1;
+            font-family: 'Noto Sans SC', sans-serif;
+        }
+
+        .journal-lunar {
+            font-size: 8.5px;
+            color: var(--journal-muted);
+            line-height: 1.3;
+            max-width: 100%;
+            overflow: hidden;
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+            line-clamp: 2;
+            word-break: break-all;
+            hyphens: auto;
+        }
+
+        .journal-cell-thumb {
+            width: 100%;
+            border-radius: 4px 6px 4px 5px;
+            overflow: hidden;
+            max-height: 22px;
+            min-height: 0;
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .journal-cell-thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            opacity: 0.92;
+        }
+
+        .journal-cell .journal-fab {
+            position: absolute;
+            bottom: 3px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            border: 1px dashed var(--journal-muted);
+            color: var(--journal-muted);
+            font-size: 12px;
+            line-height: 13px;
+            text-align: center;
+            opacity: 0.32;
+            pointer-events: none;
+        }
+
+        .journal-cell.has-memory .journal-fab {
+            display: none;
+        }
+
+        .journal-cell.journal-cell--fab {
+            padding-bottom: 14px;
+        }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* —— 记录弹窗 —— */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(40, 36, 32, 0.45);
+            z-index: 300;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            box-sizing: border-box;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+        }
+
+        .modal-panel {
+            width: min(440px, 100%);
+            max-height: 90vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            background: var(--paper-default);
+            border-radius: 14px;
+            box-shadow: 0 40px 100px rgba(0,0,0,0.22);
+        }
+
+        .modal-head {
+            padding: 18px 22px;
+            border-bottom: 1px solid rgba(0,0,0,0.06);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .modal-body {
+            padding: 18px 22px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .modal-close {
+            width: 36px;
+            height: 36px;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            font-size: 22px;
+            line-height: 1;
+            color: #999;
+        }
+
+        .modal-close:hover { color: var(--ecnu-red); }
+
+        .field-label {
+            font-size: 11px;
+            letter-spacing: 0.2em;
+            color: #888;
+            margin-bottom: 8px;
+        }
+
+        .note-input {
+            width: 100%;
+            min-height: 88px;
+            box-sizing: border-box;
+            padding: 12px;
+            border: 1px solid rgba(0,0,0,0.1);
+            border-radius: 8px;
+            font-family: 'Noto Serif SC', serif;
+            font-size: 14px;
+            resize: vertical;
+        }
+
+        .preview-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .preview-tile {
+            position: relative;
+            aspect-ratio: 1;
+            border-radius: 6px;
+            overflow: hidden;
+            background: #e8e4df;
+        }
+
+        .preview-tile img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .preview-remove {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            width: 22px;
+            height: 22px;
+            border: none;
+            border-radius: 50%;
+            background: rgba(0,0,0,0.55);
+            color: #fff;
+            font-size: 14px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 16px;
+        }
+
+        .modal-jimeng-block {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px dashed rgba(0, 0, 0, 0.1);
+        }
+
+        .modal-jimeng-option {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            font-size: 12px;
+            line-height: 1.45;
+            color: #555;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .modal-jimeng-option input {
+            margin-top: 3px;
+            flex-shrink: 0;
+        }
+
+        .modal-jimeng-hint {
+            font-size: 11px;
+            color: #9a9a9a;
+            line-height: 1.45;
+            margin: 8px 0 0;
+        }
+
+        .modal-jimeng-status {
+            font-size: 11px;
+            color: #8b262a;
+            margin-top: 8px;
+            min-height: 1.2em;
+        }
+
+        .btn-primary {
+            font-family: 'Noto Serif SC', serif;
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: none;
+            background: var(--ecnu-red);
+            color: #fff;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .btn-secondary {
+            font-family: 'Noto Serif SC', serif;
+            padding: 10px 16px;
+            border-radius: 8px;
+            border: 1px solid rgba(0,0,0,0.15);
+            background: #fff;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .btn-danger {
+            color: #b91c1c;
+            border-color: rgba(185, 28, 28, 0.35);
+        }
+
+        /* —— 时光墙（参考 MOMENTS） —— */
+        #moments-view {
+            position: fixed;
+            inset: 0;
+            z-index: 400;
+            background: var(--moments-bg);
+            display: none;
+            flex-direction: column;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Serif SC', sans-serif;
+        }
+
+        #moments-view.open {
+            display: flex;
+        }
+
+        .moments-header {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 18px;
+            border-bottom: 1px solid rgba(0,0,0,0.06);
+            background: var(--moments-bg);
+        }
+
+        .moments-title {
+            font-size: 15px;
+            font-weight: 600;
+            letter-spacing: 0.35em;
+            color: #2a2826;
+        }
+
+        .moments-icon-btn {
+            width: 40px;
+            height: 40px;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #444;
+            border-radius: 8px;
+        }
+
+        .moments-icon-btn:hover {
+            background: rgba(0,0,0,0.05);
+        }
+
+        .moments-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 18px 32px;
+            max-width: 520px;
+            margin: 0 auto;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .moments-month {
+            font-size: 13px;
+            color: #9ca3af;
+            margin: 20px 0 12px;
+            font-weight: 500;
+        }
+
+        .moments-month:first-child {
+            margin-top: 4px;
+        }
+
+        .moments-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px 10px;
+        }
+
+        .polaroid {
+            background: #fff;
+            border-radius: 2px;
+            padding: 8px 8px 28px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+            position: relative;
+        }
+
+        .polaroid-pin {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #1a1a1a;
+            margin: 0 auto 6px;
+        }
+
+        .polaroid-img-wrap {
+            aspect-ratio: 1;
+            overflow: hidden;
+            background: #f0f0f0;
+        }
+
+        .polaroid-img-wrap img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .polaroid-date {
+            text-align: center;
+            font-size: 10px;
+            color: #b0b0b0;
+            letter-spacing: 0.06em;
+            margin-top: 8px;
+        }
+
+        .polaroid-note {
+            font-size: 9px;
+            color: #888;
+            text-align: center;
+            margin-top: 4px;
+            line-height: 1.35;
+            max-height: 2.7em;
+            overflow: hidden;
+        }
+
+        .moments-empty {
+            text-align: center;
+            color: #aaa;
+            font-size: 14px;
+            padding: 48px 24px;
+            line-height: 1.8;
+        }
+
+        .btn-fortune {
+            width: 100%;
+            margin-top: 0;
+            margin-bottom: 12px;
+            padding: 11px 16px;
+            border-radius: 10px;
+            border: 1px solid #9a7b6a;
+            background: linear-gradient(180deg, #faf6ee 0%, #ebe2d4 100%);
+            color: #524a44;
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            cursor: pointer;
+            font-family: 'Noto Serif SC', serif;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .btn-fortune:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(90, 70, 50, 0.15);
+        }
+
+        .fortune-last-hint {
+            margin-top: 8px;
+            font-size: 11px;
+            color: #888;
+            text-align: center;
+            line-height: 1.5;
+        }
+
+        /* 抽卡悬浮窗：淡米黄 + 居中横向滑动选牌 */
+        .fortune-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 300;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            box-sizing: border-box;
+            background: rgba(72, 58, 38, 0.52);
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.35s ease, visibility 0.35s;
+        }
+
+        .fortune-overlay.open {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+
+        .fortune-overlay-panel {
+            position: relative;
+            width: min(100%, 400px);
+            min-height: min(86vh, 620px);
+            max-height: 92vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px 14px 28px;
+            box-sizing: border-box;
+            border-radius: 22px;
+            background: linear-gradient(168deg, #faf6ec 0%, #f5eed8 42%, #ebe2cf 100%);
+            box-shadow: 0 28px 64px rgba(90, 70, 40, 0.22);
+            overflow: hidden;
+        }
+
+        .fortune-overlay-close {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            width: 36px;
+            height: 36px;
+            border: none;
+            border-radius: 50%;
+            background: rgba(120, 90, 50, 0.1);
+            color: #6b5344;
+            font-size: 22px;
+            line-height: 1;
+            cursor: pointer;
+            z-index: 5;
+        }
+
+        .fortune-carousel-wrap {
+            flex: 1 1 auto;
+            width: 100%;
+            min-height: 396px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 4px;
+        }
+
+        .fortune-carousel-viewport {
+            width: 100%;
+            overflow-x: auto;
+            overflow-y: hidden;
+            scroll-snap-type: x mandatory;
+            scroll-behavior: smooth;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+
+        .fortune-carousel-viewport::-webkit-scrollbar {
+            display: none;
+        }
+
+        .fortune-carousel-track {
+            --fortune-card-w: 202px;
+            --fortune-card-h: 302px;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 48px;
+            padding: 24px calc(50% - var(--fortune-card-w) / 2);
+            box-sizing: border-box;
+        }
+
+        .fortune-flip-card {
+            flex: 0 0 var(--fortune-card-w, 202px);
+            width: var(--fortune-card-w, 202px);
+            height: var(--fortune-card-h, 302px);
+            scroll-snap-align: center;
+            perspective: 900px;
+            cursor: pointer;
+            opacity: 0.65;
+            transform: scale(0.9);
+            transition: transform 0.28s ease, opacity 0.28s ease;
+        }
+
+        .fortune-flip-card.is-centered {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .fortune-flip-card.is-flipped {
+            opacity: 1;
+            transform: scale(1.02);
+            cursor: default;
+        }
+
+        .fortune-overlay.fortune-overlay--revealed .fortune-flip-card:not(.is-flipped) {
+            opacity: 0.35;
+            pointer-events: none;
+        }
+
+        .fortune-flip-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            transition: transform 0.65s cubic-bezier(0.4, 0.15, 0.2, 1);
+            border-radius: 10px;
+            box-shadow: 0 10px 24px rgba(100, 80, 50, 0.16);
+        }
+
+        .fortune-flip-card.is-flipped .fortune-flip-inner {
+            transform: rotateY(180deg);
+        }
+
+        .fortune-flip-back,
+        .fortune-flip-front {
+            position: absolute;
+            inset: 0;
+            border-radius: 10px;
+            overflow: hidden;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+
+        .fortune-flip-back {
+            background: #f9f7f2;
+        }
+
+        .fortune-flip-back img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .fortune-flip-front {
+            transform: rotateY(180deg);
+            background: #f9f7f2;
+            border: 1px solid rgba(180, 151, 90, 0.45);
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 22px 14px;
+            text-align: center;
+        }
+
+        .fortune-flip-front-inner .fortune-card-face-type {
+            margin: 0 0 12px;
+            font-size: 13px;
+        }
+
+        .fortune-flip-front-inner .fortune-card-face-text {
+            font-size: 18px;
+            line-height: 1.45;
+        }
+
+        .fortune-flip-front-inner .fortune-card-face-quote {
+            display: none;
+        }
+
+        .fortune-swipe-hint {
+            margin: 0;
+            font-size: 11px;
+            color: #9a8a78;
+            letter-spacing: 0.1em;
+            text-align: center;
+        }
+
+        .fortune-overlay.fortune-overlay--revealed .fortune-swipe-hint {
+            display: none;
+        }
+
+        .fortune-done-bar {
+            display: none;
+            flex-shrink: 0;
+            padding: 12px 0 4px;
+            justify-content: center;
+        }
+
+        .fortune-overlay.fortune-overlay--revealed .fortune-done-bar {
+            display: flex;
+        }
+
+        /* 卡牌正面：Art Deco（参考图二） */
+        .fortune-card-face {
+            width: min(78vw, 220px);
+            aspect-ratio: 2 / 3;
+            position: relative;
+            border-radius: 4px;
+            background: #f9f7f2;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+            overflow: hidden;
+        }
+
+        .fortune-card-face svg.fortune-card-deco {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .fortune-card-face-content {
+            position: relative;
+            z-index: 1;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 28px 16px 24px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        .fortune-card-face-type {
+            margin: 0 0 10px;
+            font-size: 11px;
+            letter-spacing: 0.28em;
+            color: #b4975a;
+            font-weight: 600;
+            font-family: 'Noto Sans SC', sans-serif;
+        }
+
+        .fortune-card-face-text {
+            margin: 0;
+            font-size: clamp(15px, 4.5vw, 20px);
+            line-height: 1.55;
+            color: #524a44;
+            font-family: 'Noto Serif SC', serif;
+            font-weight: 600;
+        }
+
+        .fortune-card-face-quote {
+            margin: 14px 0 0;
+            font-size: 10px;
+            color: #9a8a78;
+            letter-spacing: 0.06em;
+            font-style: italic;
+        }
+
+        .fortune-reveal-actions {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .fortune-btn-ghost {
+            padding: 8px 18px;
+            border-radius: 999px;
+            border: 1px solid rgba(107, 83, 68, 0.35);
+            background: transparent;
+            color: #6b5344;
+            font-size: 12px;
+            cursor: pointer;
+            letter-spacing: 0.08em;
+        }
+
+        .fortune-btn-ghost:hover {
+            background: rgba(120, 90, 50, 0.08);
+        }
+
+        /* 卡牌墙 */
+        #cards-view {
+            position: fixed;
+            inset: 0;
+            z-index: 400;
+            background: #f7f3ea;
+            display: none;
+            flex-direction: column;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Serif SC', sans-serif;
+        }
+
+        #cards-view.open {
+            display: flex;
+        }
+
+        .cards-wall-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px 14px;
+        }
+
+        .fortune-wall-card {
+            background: #f9f7f2;
+            border-radius: 6px;
+            border: 1px solid rgba(180, 151, 90, 0.45);
+            box-shadow: 0 6px 18px rgba(90, 70, 40, 0.1);
+            overflow: hidden;
+            position: relative;
+            aspect-ratio: 2 / 3;
+        }
+
+        .fortune-wall-card svg.fortune-card-deco {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0.85;
+        }
+
+        .fortune-wall-card-body {
+            position: relative;
+            z-index: 1;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 22px 10px 30px;
+            text-align: center;
+            box-sizing: border-box;
+        }
+
+        .fortune-wall-card-date {
+            position: absolute;
+            bottom: 8px;
+            left: 0;
+            right: 0;
+            font-size: 10px;
+            color: #9a8a78;
+            letter-spacing: 0.08em;
+        }
+
+        .fortune-wall-card-type {
+            margin: 0 0 6px;
+            font-size: 9px;
+            letter-spacing: 0.2em;
+            color: #b4975a;
+            font-weight: 600;
+        }
+
+        .fortune-wall-card-text {
+            margin: 0;
+            font-size: 12px;
+            line-height: 1.45;
+            color: #524a44;
+            font-family: 'Noto Serif SC', serif;
+            font-weight: 600;
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="ecnu-page-shell">
+<div class="main-stage morandi-winter ecnu-portrait-card" id="main-stage">
+    <div class="card-component photo-section photo-panel">
+        <div class="photo-container" id="photo-container">
+            <div class="photo-layer month-photo-layer active" data-month-index="0" data-scene-layer="winter">
+                <div class="season-bg" data-tip="1月：photos/campus-01.png">
+                    <svg viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill="currentColor" fill-opacity=".2" d="M0 118 Q100 88 200 118 L200 140 L0 140 Z"/></svg>
+                </div>
+                <div class="loader"></div>
+                <img class="season-photo" alt="华东师范大学校园 · 1月" data-month-index="0" decoding="async">
+            </div>
+            <div class="photo-layer month-photo-layer" data-month-index="1" data-scene-layer="winter">
+                <div class="season-bg" data-tip="2月：photos/campus-02.png">
+                    <svg viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill="currentColor" fill-opacity=".2" d="M0 118 Q100 88 200 118 L200 140 L0 140 Z"/></svg>
+                </div>
+                <div class="loader"></div>
+                <img class="season-photo" alt="华东师范大学校园 · 2月" data-month-index="1" decoding="async">
+            </div>
+            <div class="photo-layer month-photo-layer" data-month-index="2" data-scene-layer="spring">
+                <div class="season-bg" data-tip="3月：photos/campus-03.png">
+                    <svg viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill="currentColor" fill-opacity=".2" d="M0 118 Q100 88 200 118 L200 140 L0 140 Z"/></svg>
+                </div>
+                <div class="loader"></div>
+                <img class="season-photo" alt="华东师范大学校园 · 3月" data-month-index="2" decoding="async">
+            </div>
+            <div class="photo-layer month-photo-layer" data-month-index="3" data-scene-layer="spring">
+                <div class="season-bg" data-tip="4月：photos/campus-04.png">
+                    <svg viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill="currentColor" fill-opacity=".2" d="M0 118 Q100 88 200 118 L200 140 L0 140 Z"/></svg>
+                </div>
+                <div class="loader"></div>
+                <img class="season-photo" alt="华东师范大学校园 · 4月" data-month-index="3" decoding="async">
+            </div>
+            <div class="photo-layer month-photo-layer" data-month-index="4" data-scene-layer="spring">
+                <div class="season-bg" data-tip="5月：photos/campus-05.png">
+                    <svg viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill="currentColor" fill-opacity=".2" d="M0 118 Q100 88 200 118 L200 140 L0 140 Z"/></svg>
+                </div>
+                <div class="loader"></div>
+                <img class="season-photo" alt="华东师范大学校园 · 5月" data-month-index="4" decoding="async">
+            </div>
+            <div class="photo-layer month-photo-layer" data-month-index="5" data-scene-layer="summer">
+                <div class="season-bg" data-tip="6月：photos/campus-06.png">
+                    <svg viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill="currentColor" fill-opacity=".2" d="M0 118 Q100 88 200 118 L200 140 L0 140 Z"/></svg>
+                </div>
+                <div class="loader"></div>
+                <img class="season-photo" alt="华东师范大学校园 · 6月" data-month-index="5" decoding="async">
+            </div>
+            <div class="photo-layer month-photo-layer" data-month-index="6" data-scene-layer="summer">
+                <div class="season-bg" data-tip="7月：photos/campus-07.png">
+                    <svg viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill="currentColor" fill-opacity=".2" d="M0 118 Q100 88 200 118 L200 140 L0 140 Z"/></svg>
+                </div>
+                <div class="loader"></div>
+                <img class="season-photo" alt="华东师范大学校园 · 7月" data-month-index="6" decoding="async">
+            </div>
+            <div class="photo-layer month-photo-layer" data-month-index="7" data-scene-layer="summer">
+                <div class="season-bg" data-tip="8月：photos/campus-08.png">
+                    <svg viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill="currentColor" fill-opacity=".2" d="M0 118 Q100 88 200 118 L200 140 L0 140 Z"/></svg>
+                </div>
+                <div class="loader"></div>
+                <img class="season-photo" alt="华东师范大学校园 · 8月" data-month-index="7" decoding="async">
+            </div>
+            <div class="photo-layer month-photo-layer" data-month-index="8" data-scene-layer="autumn">
+                <div class="season-bg" data-tip="9月：photos/campus-09.png">
+                    <svg viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill="currentColor" fill-opacity=".2" d="M0 118 Q100 88 200 118 L200 140 L0 140 Z"/></svg>
+                </div>
+                <div class="loader"></div>
+                <img class="season-photo" alt="华东师范大学校园 · 9月" data-month-index="8" decoding="async">
+            </div>
+            <div class="photo-layer month-photo-layer" data-month-index="9" data-scene-layer="autumn">
+                <div class="season-bg" data-tip="10月：photos/campus-10.png">
+                    <svg viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill="currentColor" fill-opacity=".2" d="M0 118 Q100 88 200 118 L200 140 L0 140 Z"/></svg>
+                </div>
+                <div class="loader"></div>
+                <img class="season-photo" alt="华东师范大学校园 · 10月" data-month-index="9" decoding="async">
+            </div>
+            <div class="photo-layer month-photo-layer" data-month-index="10" data-scene-layer="autumn">
+                <div class="season-bg" data-tip="11月：photos/campus-11.png">
+                    <svg viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill="currentColor" fill-opacity=".2" d="M0 118 Q100 88 200 118 L200 140 L0 140 Z"/></svg>
+                </div>
+                <div class="loader"></div>
+                <img class="season-photo" alt="华东师范大学校园 · 11月" data-month-index="10" decoding="async">
+            </div>
+            <div class="photo-layer month-photo-layer" data-month-index="11" data-scene-layer="winter">
+                <div class="season-bg" data-tip="12月：photos/campus-12.png">
+                    <svg viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill="currentColor" fill-opacity=".2" d="M0 118 Q100 88 200 118 L200 140 L0 140 Z"/></svg>
+                </div>
+                <div class="loader"></div>
+                <img class="season-photo" alt="华东师范大学校园 · 12月" data-month-index="11" decoding="async">
+            </div>
+            <div id="jimeng-sprites-layer" class="jimeng-sprites-layer" aria-hidden="true"></div>
+            <div class="jimeng-drag-host" id="jimeng-drag-host" aria-hidden="true">
+                <div class="jimeng-drag-inner" id="jimeng-drag-inner">
+                    <img class="jimeng-result-overlay" id="jimeng-result-overlay" alt="即梦生成图预览" decoding="async">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card-component calendar-section calendar-section--simple">
+        <div class="calendar-top calendar-top--simple">
+            <div class="simple-cal-head">
+                <span id="cal-month-en" aria-live="polite">January</span>
+                <span id="cal-month-num" aria-hidden="true">/01</span>
+            </div>
+            <div class="calendar-grid-wrap calendar-grid-wrap--simple">
+                <div class="calendar-grid simple-cal-grid" id="days-grid"></div>
+            </div>
+            <div class="simple-cal-footer">
+                <div class="simple-cal-actions">
+                    <button type="button" class="simple-btn-moments" id="open-moments-btn" title="查看当前月份内、本页「照片」里上传的图片（不含即梦生成图）">照片墙 MOMENTS</button>
+                    <button type="button" class="simple-btn-moments" id="open-cards-wall-btn" title="查看当前月份每日抽到的卡牌">卡牌墙 CARDS</button>
+                    <button type="button" class="simple-btn-ghost" id="jimeng-clear-overlay" title="去掉即梦生成叠层，保留校园底图">隐藏即梦</button>
+                </div>
+                <div class="simple-month-pager">
+                    <button type="button" class="simple-pager-btn" id="month-prev" aria-label="上一月" title="上一月">
+                        <svg width="10" height="10" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 3l5 8H3l5-8z"/></svg>
+                    </button>
+                    <button type="button" class="simple-pager-btn" id="month-next" aria-label="下一月" title="下一月">
+                        <svg width="10" height="10" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 13L3 5h10l-5 8z"/></svg>
+                    </button>
+                </div>
+            </div>
+            <p class="simple-jimeng-status" id="jimeng-status-line" aria-live="polite"></p>
+            <div class="simple-cal-year-foot" aria-hidden="true">— 2026 —</div>
+            <span id="month-display" class="sr-only">JAN</span>
+        </div>
+    </div>
+</div>
+</div>
+
+<!-- 某日记录 -->
+<div class="modal-backdrop" id="day-modal" aria-hidden="true">
+    <div class="modal-panel" role="dialog" aria-labelledby="modal-date-title">
+        <div class="modal-head">
+            <h3 id="modal-date-title" class="text-lg font-bold text-gray-800 m-0 font-serif">记录</h3>
+            <button type="button" class="modal-close" id="modal-close-x" aria-label="关闭">&times;</button>
+        </div>
+        <div class="modal-body">
+            <button type="button" class="btn-fortune" id="modal-open-fortune">✦ 今日抽卡</button>
+            <p class="fortune-last-hint" id="fortune-last-hint" aria-live="polite"></p>
+            <p class="field-label">写下这一天</p>
+            <textarea id="modal-note" class="note-input" placeholder="写下今天的故事……保存后可勾选由即梦仅根据日记文字（及可选当月底图）生成画面。"></textarea>
+            <p class="field-label mt-4">照片（可多选，自动压缩；不会盖住校园草坪底图；仅用于照片墙与留念，不参与即梦识别）</p>
+            <input type="file" id="modal-files" accept="image/*" multiple class="text-sm w-full">
+            <div class="preview-grid" id="modal-preview"></div>
+            <div class="modal-jimeng-block">
+                <label class="modal-jimeng-option">
+                    <input type="checkbox" id="jimeng-auto-on-save" checked>
+                    保存到本日后，自动调用即梦图片 4.6 API 仅根据日记文字生成效果图（叠在草坪预览最上层；可选参考当月底图，不读取本页上传照片；需本机已启动 jimeng-proxy 并配置火山密钥）
+                </label>
+                <label class="modal-jimeng-option">
+                    <input type="checkbox" id="jimeng-sprite-only" checked>
+                    透明底小图：每张 50×50px，显示在<strong>日期格</strong>与<strong>底图上方</strong>（底图小图可拖动）；不同日会<strong>同时保留</strong>
+                </label>
+                <label class="modal-jimeng-option">
+                    <input type="checkbox" id="jimeng-ghost-overlay">
+                    整图叠层时使用约 40% 透明度（仍能看见底图；与上一项二选一优先「透明底小图」）
+                </label>
+                <p class="modal-jimeng-hint">即梦 4.6：小图模式由前端压成 <strong>50×50</strong> 正方形叠层；多张小图存在 <code class="text-xs bg-black/5 px-1 rounded">localStorage</code> 键 <code class="text-xs bg-black/5 px-1 rounded">ecnu-calendar-2026-jimeng-sprites-v2</code>。照片墙<strong>仅展示当前月</strong>内、本页「照片」里<strong>上传</strong>的图片（无上传则不进墙；即梦生成图不进墙）。整图模式仍用「隐藏即梦」关闭。请用 <code class="text-xs bg-black/5 px-1 rounded">http://</code> 打开页面；<code class="text-xs bg-black/5 px-1 rounded">jimeng-proxy</code> 执行 <code class="text-xs bg-black/5 px-1 rounded">npm start</code> 并配置密钥。</p>
+                <p class="modal-jimeng-status" id="modal-jimeng-status"></p>
+            </div>
+            <div class="btn-row">
+                <button type="button" class="btn-primary" id="modal-save">保存到本日</button>
+                <button type="button" class="btn-secondary btn-danger" id="modal-clear-day">清空本日记录</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 今日抽卡悬浮窗 -->
+<div class="fortune-overlay" id="fortune-overlay" aria-hidden="true">
+    <div class="fortune-overlay-panel" role="dialog" aria-label="今日抽卡">
+        <button type="button" class="fortune-overlay-close" id="fortune-overlay-close" aria-label="关闭">&times;</button>
+        <div class="fortune-carousel-wrap">
+            <div class="fortune-carousel-viewport" id="fortune-carousel-viewport">
+                <div class="fortune-carousel-track" id="fortune-carousel-track"></div>
+            </div>
+        </div>
+        <p class="fortune-swipe-hint" id="fortune-swipe-hint">左右滑动选牌，点击卡牌翻面抽取（每日一次）</p>
+        <div class="fortune-done-bar" id="fortune-done-bar">
+            <button type="button" class="fortune-btn-ghost" id="fortune-overlay-done">完成</button>
+        </div>
+    </div>
+</div>
+
+<!-- 时光墙 -->
+<div id="moments-view" aria-hidden="true">
+    <header class="moments-header">
+        <button type="button" class="moments-icon-btn" id="moments-back" aria-label="返回">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <span class="moments-title">MOMENTS</span>
+        <button type="button" class="moments-icon-btn" id="moments-refresh" aria-label="刷新" title="刷新">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+                <rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
+            </svg>
+        </button>
+    </header>
+    <div class="moments-scroll" id="moments-content"></div>
+</div>
+
+<!-- 卡牌墙 -->
+<div id="cards-view" aria-hidden="true">
+    <header class="moments-header">
+        <button type="button" class="moments-icon-btn" id="cards-wall-back" aria-label="返回">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <span class="moments-title">CARDS · 卡牌墙</span>
+        <button type="button" class="moments-icon-btn" id="cards-wall-refresh" aria-label="刷新" title="刷新">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+                <rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
+            </svg>
+        </button>
+    </header>
+    <div class="moments-scroll" id="cards-wall-content"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.6.12/lunar.js"></script>
+<script>
+    const STORAGE_KEY = 'ecnu-calendar-2026-moments-v1';
+
+    const months = [
+        { code: 'JAN', en: 'January', label: '一月 · 丽娃冬雪', season: 'WINTER' },
+        { code: 'FEB', en: 'February', label: '二月 · 岁末微光', season: 'WINTER' },
+        { code: 'MAR', en: 'March', label: '三月 · 樱红柳绿', season: 'SPRING' },
+        { code: 'APR', en: 'April', label: '四月 · 芳华满庭', season: 'SPRING' },
+        { code: 'MAY', en: 'May', label: '五月 · 青春盛放', season: 'SPRING' },
+        { code: 'JUN', en: 'June', label: '六月 · 骊歌唱响', season: 'SUMMER' },
+        { code: 'JUL', en: 'July', label: '七月 · 盛夏流年', season: 'SUMMER' },
+        { code: 'AUG', en: 'August', label: '八月 · 碧空如洗', season: 'SUMMER' },
+        { code: 'SEP', en: 'September', label: '九月 · 师大初见', season: 'AUTUMN' },
+        { code: 'OCT', en: 'October', label: '十月 · 华诞秋韵', season: 'AUTUMN' },
+        { code: 'NOV', en: 'November', label: '十一月 · 金叶知秋', season: 'AUTUMN' },
+        { code: 'DEC', en: 'December', label: '十二月 · 寒梅幽香', season: 'WINTER' }
+    ];
+
+    const weekdayMonFirst = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+
+    /**
+     * 即梦代理地址：
+     * - 本地开发：http://127.0.0.1:3456
+     * - 在线部署：把 jimeng-proxy 部署到公网后，填入下方公网地址（不要带末尾 /）
+     * - 也可在控制台执行：window.__JIMENG_PROXY_BASE__ = 'https://xxx.onrender.com'
+     */
+    const JIMENG_PROXY_PUBLIC = ''; // 例：'https://你的服务名.onrender.com'
+    const JIMENG_PROXY_BASE = (() => {
+        if (typeof window.__JIMENG_PROXY_BASE__ === 'string' && window.__JIMENG_PROXY_BASE__.trim()) {
+            return window.__JIMENG_PROXY_BASE__.trim().replace(/\/$/, '');
+        }
+        const host = location.hostname;
+        const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '';
+        if (isLocal) return 'http://127.0.0.1:3456';
+        if (JIMENG_PROXY_PUBLIC) return JIMENG_PROXY_PUBLIC.replace(/\/$/, '');
+        return 'http://127.0.0.1:3456';
+    })();
+
+    /**
+     * 即梦「输出」像素：为 null 时不传 width/height（整图模式由接口默认）。
+     * 「小图」模式由前端压成 JIMENG_SPRITE_DISPLAY_PX 正方形（见 jimengPackSpriteToSquarePng）。
+     */
+    const JIMENG_GEN_WIDTH = null;
+    const JIMENG_GEN_HEIGHT = null;
+
+    /** 每条记录对应小图边长（px），显示与本地缓存一致 */
+    const JIMENG_SPRITE_DISPLAY_PX = 50;
+
+    /** 按日期 iso 存 { dataUrl, xPct, yPct }，仅用于「透明底小图」模式；切月时只渲染当月键 */
+    const JIMENG_SPRITES_STORAGE_KEY = 'ecnu-calendar-2026-jimeng-sprites-v2';
+
+    function loadJimengSpriteStore() {
+        try {
+            const raw = localStorage.getItem(JIMENG_SPRITES_STORAGE_KEY);
+            return raw ? JSON.parse(raw) : {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function saveJimengSpriteStore(obj) {
+        try {
+            localStorage.setItem(JIMENG_SPRITES_STORAGE_KEY, JSON.stringify(obj));
+        } catch (e) {
+            console.warn('jimeng sprites save', e);
+        }
+    }
+
+    function getJimengSpriteRecord(iso) {
+        const rec = loadJimengSpriteStore()[iso];
+        if (!rec || !rec.dataUrl) return null;
+        return rec;
+    }
+
+    function getJimengSpriteDataUrl(iso) {
+        const rec = getJimengSpriteRecord(iso);
+        return rec ? rec.dataUrl : null;
+    }
+
+    function removeJimengSpriteForIso(iso) {
+        const s = loadJimengSpriteStore();
+        if (!s[iso]) return;
+        delete s[iso];
+        saveJimengSpriteStore(s);
+        if (isoToMonthIndex(iso) === currentMonthIndex) {
+            renderMonth(currentMonthIndex);
+        }
+    }
+
+    function monthIsoPrefix(monthIdx) {
+        return `2026-${pad2(monthIdx + 1)}`;
+    }
+
+    function renderJimengSpritesForMonth(monthIdx) {
+        const layer = document.getElementById('jimeng-sprites-layer');
+        if (!layer) return;
+        layer.innerHTML = '';
+        const pref = monthIsoPrefix(monthIdx);
+        const store = loadJimengSpriteStore();
+        const isos = Object.keys(store).filter((k) => k.startsWith(pref + '-')).sort();
+        if (!isos.length) {
+            layer.classList.remove('jimeng-sprites-layer--active');
+            layer.setAttribute('aria-hidden', 'true');
+            return;
+        }
+        layer.classList.add('jimeng-sprites-layer--active');
+        layer.setAttribute('aria-hidden', 'false');
+        isos.forEach((iso, idx) => {
+            const rec = store[iso];
+            if (!rec || !rec.dataUrl) return;
+            const wrap = document.createElement('div');
+            wrap.className = 'jimeng-sprite-item';
+            wrap.dataset.iso = iso;
+            const xPct =
+                typeof rec.xPct === 'number' && !Number.isNaN(rec.xPct)
+                    ? rec.xPct
+                    : Math.min(92, Math.max(8, 12 + ((idx * 17) % 76)));
+            const yPct = typeof rec.yPct === 'number' && !Number.isNaN(rec.yPct) ? rec.yPct : 78;
+            wrap.style.left = `${xPct}%`;
+            wrap.style.top = `${yPct}%`;
+            const img = document.createElement('img');
+            img.alt = `即梦 ${iso}`;
+            img.src = rec.dataUrl;
+            img.addEventListener('error', () => {
+                const st = loadJimengSpriteStore();
+                if (st[iso]) {
+                    delete st[iso];
+                    saveJimengSpriteStore(st);
+                }
+                if (isoToMonthIndex(iso) === currentMonthIndex) {
+                    renderMonth(currentMonthIndex);
+                }
+                setJimengStatus(`即梦：「${iso}」小图已失效，请打开该日重新保存生成。`);
+            });
+            wrap.appendChild(img);
+            layer.appendChild(wrap);
+        });
+    }
+
+    function initJimengSpritesLayerDrag() {
+        const layer = document.getElementById('jimeng-sprites-layer');
+        const pc = document.getElementById('photo-container');
+        if (!layer || !pc) return;
+        const half = JIMENG_SPRITE_DISPLAY_PX / 2;
+        let state = null;
+
+        layer.addEventListener('pointerdown', (e) => {
+            const item = e.target.closest('.jimeng-sprite-item');
+            if (!item) return;
+            if (e.button !== 0) return;
+            const rect = pc.getBoundingClientRect();
+            state = {
+                id: e.pointerId,
+                item,
+                iso: item.dataset.iso,
+                rect,
+                startX: e.clientX,
+                startY: e.clientY,
+                startLeftPct: parseFloat(item.style.left) || 50,
+                startTopPct: parseFloat(item.style.top) || 78
+            };
+            try {
+                item.setPointerCapture(e.pointerId);
+            } catch (err) {
+                /* ignore */
+            }
+            e.preventDefault();
+        });
+
+        layer.addEventListener('pointermove', (e) => {
+            if (!state || e.pointerId !== state.id) return;
+            const dx = e.clientX - state.startX;
+            const dy = e.clientY - state.startY;
+            const { rect } = state;
+            const cx0 = (state.startLeftPct / 100) * rect.width;
+            const cy0 = (state.startTopPct / 100) * rect.height;
+            let cx = cx0 + dx;
+            let cy = cy0 + dy;
+            cx = Math.min(rect.width - half, Math.max(half, cx));
+            cy = Math.min(rect.height - half, Math.max(half, cy));
+            state.item.style.left = `${(cx / rect.width) * 100}%`;
+            state.item.style.top = `${(cy / rect.height) * 100}%`;
+        });
+
+        function finish(e) {
+            if (!state || e.pointerId !== state.id) return;
+            try {
+                state.item.releasePointerCapture(e.pointerId);
+            } catch (err) {
+                /* ignore */
+            }
+            const store = loadJimengSpriteStore();
+            if (state.iso && store[state.iso]) {
+                store[state.iso].xPct = parseFloat(state.item.style.left) || 50;
+                store[state.iso].yPct = parseFloat(state.item.style.top) || 78;
+                saveJimengSpriteStore(store);
+            }
+            state = null;
+        }
+        layer.addEventListener('pointerup', finish);
+        layer.addEventListener('pointercancel', finish);
+    }
+
+    const FORTUNE_STORAGE_KEY = 'ecnu-calendar-2026-fortune-v1';
+    let fortuneOverlayIso = null;
+
+    const FORTUNE_TYPES = [
+        { id: 'luck', label: '今日运势', back: 'assets/fortune-card-back-luck.png' },
+        { id: 'color', label: '今日幸运色', back: 'assets/fortune-card-back-color.png' },
+        { id: 'number', label: '今日幸运数字', back: 'assets/fortune-card-back-number.png' },
+        { id: 'item', label: '今日幸运物', back: 'assets/fortune-card-back-item.png' }
+    ];
+
+    const FORTUNE_LUCK_TEXTS = [
+        '诸事顺遂，心有所成',
+        '静水流深，厚积薄发',
+        '云开月明，宜行宜远',
+        '小步慢行，自有回响',
+        '春风入怀，好运将至',
+        '守正出奇，柳暗花明',
+        '今日宜温柔，也宜勇敢',
+        '一念放下，万般自在'
+    ];
+
+    const FORTUNE_COLORS = [
+        { name: '雾蓝', hex: '#8fa8c4' },
+        { name: '苔绿', hex: '#7d8f7a' },
+        { name: '杏黄', hex: '#e8c49a' },
+        { name: '藕荷', hex: '#c9a8b8' },
+        { name: '赭石', hex: '#9a7b6a' },
+        { name: '暮紫', hex: '#8b7a8c' },
+        { name: '浅金', hex: '#d4b896' },
+        { name: '天青', hex: '#6d8a95' }
+    ];
+
+    const FORTUNE_ITEMS = [
+        '钢笔与便签',
+        '一杯热茶',
+        '银杏叶书签',
+        '旧照片',
+        '耳机里的歌',
+        '操场晚风',
+        '图书馆角落',
+        '一封未寄出的信',
+        '围巾',
+        '窗台上的多肉'
+    ];
+
+    const FORTUNE_NUMBERS = [1, 3, 5, 7, 8, 9, 12, 16, 18, 21, 24, 28, 33, 36, 42, 56, 66, 77, 88, 99];
+
+    function fortuneHash(str) {
+        let h = 2166136261;
+        for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+        return Math.abs(h);
+    }
+
+    function loadFortuneStore() {
+        try {
+            const raw = localStorage.getItem(FORTUNE_STORAGE_KEY);
+            return raw ? JSON.parse(raw) : {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function saveFortuneStore(obj) {
+        try {
+            localStorage.setItem(FORTUNE_STORAGE_KEY, JSON.stringify(obj));
+        } catch (e) {
+            console.warn('fortune save', e);
+        }
+    }
+
+    function getFortuneForIso(iso) {
+        return loadFortuneStore()[iso] || null;
+    }
+
+    function saveFortuneForIso(iso, result) {
+        const all = loadFortuneStore();
+        all[iso] = result;
+        saveFortuneStore(all);
+    }
+
+    function removeFortuneForIso(iso) {
+        const all = loadFortuneStore();
+        if (!all[iso]) return;
+        delete all[iso];
+        saveFortuneStore(all);
+    }
+
+    function pickFortuneContent(typeId, iso) {
+        const h = fortuneHash(`${iso}-${typeId}`);
+        if (typeId === 'luck') {
+            return FORTUNE_LUCK_TEXTS[h % FORTUNE_LUCK_TEXTS.length];
+        }
+        if (typeId === 'color') {
+            const c = FORTUNE_COLORS[h % FORTUNE_COLORS.length];
+            return `${c.name} · ${c.hex}`;
+        }
+        if (typeId === 'number') {
+            return String(FORTUNE_NUMBERS[h % FORTUNE_NUMBERS.length]);
+        }
+        return FORTUNE_ITEMS[h % FORTUNE_ITEMS.length];
+    }
+
+    function buildFortuneCardDecoSvg() {
+        return `<svg class="fortune-card-deco" viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect x="10" y="10" width="180" height="280" rx="2" fill="none" stroke="#b4975a" stroke-width="1.4"/>
+            <rect x="14" y="14" width="172" height="272" fill="none" stroke="#b4975a" stroke-width="0.7"/>
+            <path d="M28 52 Q40 38 52 52 T76 52" fill="none" stroke="#b4975a" stroke-width="0.9"/>
+            <path d="M124 52 Q136 38 148 52 T172 52" fill="none" stroke="#b4975a" stroke-width="0.9"/>
+            <text x="100" y="44" text-anchor="middle" fill="#b4975a" font-size="7" font-family="sans-serif" letter-spacing="2">THE PACE</text>
+            <path d="M70 200 L100 95 L130 200 L115 200 L100 165 L85 200 Z" fill="none" stroke="#b4975a" stroke-width="1.1"/>
+            <rect x="88" y="118" width="24" height="52" fill="none" stroke="#b4975a" stroke-width="0.8"/>
+            <path d="M55 248 H145" stroke="#b4975a" stroke-width="0.6"/>
+            <circle cx="100" cy="256" r="3" fill="none" stroke="#b4975a" stroke-width="0.8"/>
+            <path d="M32 268 Q44 254 56 268" fill="none" stroke="#b4975a" stroke-width="0.7"/>
+            <path d="M144 268 Q156 254 168 268" fill="none" stroke="#b4975a" stroke-width="0.7"/>
+        </svg>`;
+    }
+
+    function escapeFortuneHtml(s) {
+        return String(s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+    function buildFortuneFrontInnerHtml(result) {
+        return `<div class="fortune-flip-front-inner">
+                <p class="fortune-card-face-type">${escapeFortuneHtml(result.label)}</p>
+                <p class="fortune-card-face-text">${escapeFortuneHtml(result.text)}</p>
+            </div>`;
+    }
+
+    function applyFortuneResultToCard(cardEl, result) {
+        if (!cardEl || !result) return;
+        const front = cardEl.querySelector('.fortune-flip-front');
+        if (front) front.innerHTML = buildFortuneFrontInnerHtml(result);
+        cardEl.classList.add('is-flipped');
+    }
+
+    function setFortuneOverlayRevealed(on) {
+        const overlay = document.getElementById('fortune-overlay');
+        if (!overlay) return;
+        overlay.classList.toggle('fortune-overlay--revealed', !!on);
+        overlay.classList.toggle('fortune-overlay--already', !!on);
+    }
+
+    function revealFortuneOnCarousel(result) {
+        if (!result) return;
+        const idx = Math.max(0, FORTUNE_TYPES.findIndex((t) => t.id === result.typeId));
+        scrollFortuneCarouselToIndex(idx);
+        setTimeout(() => {
+            const vp = document.getElementById('fortune-carousel-viewport');
+            const cards = vp && vp.querySelectorAll('.fortune-flip-card');
+            if (cards && cards[idx]) applyFortuneResultToCard(cards[idx], result);
+            setFortuneOverlayRevealed(true);
+        }, 360);
+    }
+
+    function handleFortuneCardClick(cardEl, index) {
+        const iso = fortuneOverlayIso;
+        if (!iso || !cardEl) return;
+        const existing = getFortuneForIso(iso);
+        if (existing) {
+            if (!cardEl.classList.contains('is-centered')) {
+                scrollFortuneCarouselToIndex(index);
+                return;
+            }
+            if (FORTUNE_TYPES[index].id === existing.typeId) {
+                applyFortuneResultToCard(cardEl, existing);
+                setFortuneOverlayRevealed(true);
+            }
+            return;
+        }
+        if (!cardEl.classList.contains('is-centered')) {
+            scrollFortuneCarouselToIndex(index);
+            return;
+        }
+        const type = FORTUNE_TYPES[index] || FORTUNE_TYPES[0];
+        const result = {
+            typeId: type.id,
+            label: type.label,
+            text: pickFortuneContent(type.id, iso),
+            drawnAt: Date.now()
+        };
+        saveFortuneForIso(iso, result);
+        applyFortuneResultToCard(cardEl, result);
+        setFortuneOverlayRevealed(true);
+        updateFortuneLastHint(iso);
+    }
+
+    function updateFortuneCarouselCentered() {
+        const vp = document.getElementById('fortune-carousel-viewport');
+        if (!vp) return 0;
+        const cards = vp.querySelectorAll('.fortune-flip-card');
+        if (!cards.length) return 0;
+        const centerX = vp.getBoundingClientRect().left + vp.clientWidth / 2;
+        let best = 0;
+        let bestDist = Infinity;
+        cards.forEach((card, i) => {
+            const r = card.getBoundingClientRect();
+            const d = Math.abs(r.left + r.width / 2 - centerX);
+            card.classList.toggle('is-centered', false);
+            if (d < bestDist) {
+                bestDist = d;
+                best = i;
+            }
+        });
+        cards[best].classList.add('is-centered');
+        return best;
+    }
+
+    function scrollFortuneCarouselToIndex(index) {
+        const vp = document.getElementById('fortune-carousel-viewport');
+        const cards = vp && vp.querySelectorAll('.fortune-flip-card');
+        if (!vp || !cards || !cards[index]) return;
+        const card = cards[index];
+        const target = card.offsetLeft - (vp.clientWidth - card.offsetWidth) / 2;
+        vp.scrollTo({ left: target, behavior: 'smooth' });
+        setTimeout(updateFortuneCarouselCentered, 320);
+    }
+
+    function getFortuneCarouselSelectedIndex() {
+        return updateFortuneCarouselCentered();
+    }
+
+    function buildFortuneCarousel() {
+        const track = document.getElementById('fortune-carousel-track');
+        const vp = document.getElementById('fortune-carousel-viewport');
+        if (!track || !vp) return;
+        track.innerHTML = '';
+        FORTUNE_TYPES.forEach((type, i) => {
+            const card = document.createElement('div');
+            card.className = 'fortune-flip-card';
+            card.dataset.typeId = type.id;
+            card.innerHTML = `
+                <div class="fortune-flip-inner">
+                    <div class="fortune-flip-back">
+                        <img src="${type.back}" alt="" width="202" height="302" decoding="async">
+                    </div>
+                    <div class="fortune-flip-front"></div>
+                </div>`;
+            card.addEventListener('click', () => handleFortuneCardClick(card, i));
+            track.appendChild(card);
+        });
+        if (!vp.dataset.scrollBound) {
+            vp.dataset.scrollBound = '1';
+            vp.addEventListener('scroll', () => {
+                window.requestAnimationFrame(updateFortuneCarouselCentered);
+            });
+        }
+        requestAnimationFrame(() => scrollFortuneCarouselToIndex(0));
+    }
+
+    function buildFortuneWallCardHtml(rec, iso) {
+        return `<article class="fortune-wall-card fortune-wall-card--front">
+            <div class="fortune-wall-card-body">
+                <p class="fortune-wall-card-type">${escapeFortuneHtml(rec.label)}</p>
+                <p class="fortune-wall-card-text">${escapeFortuneHtml(rec.text)}</p>
+                <span class="fortune-wall-card-date">${formatPolaroidDate(iso)}</span>
+            </div>
+        </article>`;
+    }
+
+    function renderCardsWall() {
+        const container = document.getElementById('cards-wall-content');
+        if (!container) return;
+        const pref = monthIsoPrefix(currentMonthIndex);
+        const store = loadFortuneStore();
+        const isos = Object.keys(store)
+            .filter((k) => k.startsWith(pref + '-'))
+            .sort()
+            .reverse();
+        if (!isos.length) {
+            container.innerHTML =
+                '<div class="moments-empty">本月还没有抽卡记录。<br>在日记里点「今日抽卡」，卡牌会收入卡牌墙（每日仅可抽一次）。</div>';
+            return;
+        }
+        const parts = [];
+        parts.push(`<div class="moments-month">2026年${currentMonthIndex + 1}月 · 卡牌</div><div class="cards-wall-grid">`);
+        isos.forEach((iso) => {
+            parts.push(buildFortuneWallCardHtml(store[iso], iso));
+        });
+        parts.push('</div>');
+        container.innerHTML = parts.join('');
+    }
+
+    function openCardsWallView() {
+        renderCardsWall();
+        const v = document.getElementById('cards-view');
+        v.classList.add('open');
+        v.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeCardsWallView() {
+        const v = document.getElementById('cards-view');
+        v.classList.remove('open');
+        v.setAttribute('aria-hidden', 'true');
+    }
+
+    function resetFortuneOverlayView() {
+        setFortuneOverlayRevealed(false);
+        buildFortuneCarousel();
+    }
+
+    function updateFortuneLastHint(iso) {
+        const el = document.getElementById('fortune-last-hint');
+        if (!el || !iso) return;
+        const rec = getFortuneForIso(iso);
+        if (!rec) {
+            el.textContent = '左右滑动选牌，点击居中卡牌翻面抽取；每日一次，收入卡牌墙。';
+            return;
+        }
+        el.textContent = `本日已抽（不可再抽）：${rec.label} · ${rec.text}`;
+    }
+
+    function openFortuneOverlay(iso) {
+        fortuneOverlayIso = iso;
+        const overlay = document.getElementById('fortune-overlay');
+        if (!overlay) return;
+        resetFortuneOverlayView();
+        overlay.classList.add('open');
+        overlay.setAttribute('aria-hidden', 'false');
+        const prev = getFortuneForIso(iso);
+        if (prev) revealFortuneOnCarousel(prev);
+    }
+
+    function closeFortuneOverlay() {
+        const overlay = document.getElementById('fortune-overlay');
+        if (!overlay) return;
+        overlay.classList.remove('open', 'fortune-overlay--revealed', 'fortune-overlay--already');
+        overlay.setAttribute('aria-hidden', 'true');
+        fortuneOverlayIso = null;
+    }
+
+    function initFortuneOverlay() {
+        buildFortuneCarousel();
+        const closeBtn = document.getElementById('fortune-overlay-close');
+        const doneBtn = document.getElementById('fortune-overlay-done');
+        const openBtn = document.getElementById('modal-open-fortune');
+
+        if (openBtn) {
+            openBtn.addEventListener('click', () => {
+                if (editingIsoDate) openFortuneOverlay(editingIsoDate);
+            });
+        }
+        if (closeBtn) closeBtn.addEventListener('click', closeFortuneOverlay);
+        if (doneBtn) doneBtn.addEventListener('click', closeFortuneOverlay);
+        const overlay = document.getElementById('fortune-overlay');
+        if (overlay) {
+            overlay.addEventListener('click', (e) => {
+                if (e.target === overlay) closeFortuneOverlay();
+            });
+        }
+    }
+
+    /** 2026 节气（公历，便于手账页眉展示；诗句为意境化短句） */
+    const SOLAR_TERMS_2026 = [
+        { m: 1, d: 5, n: '小寒', p: '冷气积久而寒' },
+        { m: 1, d: 20, n: '大寒', p: '岁末天寒，静候春来' },
+        { m: 2, d: 4, n: '立春', p: '东风解冻，蛰虫始振' },
+        { m: 2, d: 18, n: '雨水', p: '獭祭鱼，鸿雁来' },
+        { m: 3, d: 5, n: '惊蛰', p: '春雷响，万物长' },
+        { m: 3, d: 20, n: '春分', p: '昼夜均，桃李笑' },
+        { m: 4, d: 4, n: '清明', p: '气清景明，踏青思亲' },
+        { m: 4, d: 20, n: '谷雨', p: '雨生百谷，秧苗初插' },
+        { m: 5, d: 5, n: '立夏', p: '蝼蝈鸣，蚯蚓出' },
+        { m: 5, d: 21, n: '小满', p: '麦穗初齐，江河渐满' },
+        { m: 6, d: 5, n: '芒种', p: '有芒之谷，可稼种矣' },
+        { m: 6, d: 21, n: '夏至', p: '日长之至，影短至极' },
+        { m: 7, d: 7, n: '小暑', p: '温风至，蟋蟀居壁' },
+        { m: 7, d: 22, n: '大暑', p: '腐草为萤，大雨时行' },
+        { m: 8, d: 7, n: '立秋', p: '凉风至，白露生' },
+        { m: 8, d: 23, n: '处暑', p: '暑气渐消，秋意初临' },
+        { m: 9, d: 7, n: '白露', p: '鸿雁来，玄鸟归' },
+        { m: 9, d: 23, n: '秋分', p: '昼夜均，桂子飘香' },
+        { m: 10, d: 8, n: '寒露', p: '菊有黄华，雀入大水' },
+        { m: 10, d: 23, n: '霜降', p: '气肃而凝，露结为霜' },
+        { m: 11, d: 7, n: '立冬', p: '水始冰，地始冻' },
+        { m: 11, d: 22, n: '小雪', p: '虹藏不见，天气上升' },
+        { m: 12, d: 7, n: '大雪', p: '鹖鴠不鸣，虎始交' },
+        { m: 12, d: 21, n: '冬至', p: '日短之至，一阳初生' }
+    ];
+
+    const FEST_2026 = {
+        '2026-01-01': '元旦',
+        '2026-01-26': '腊八节',
+        '2026-02-17': '春节',
+        '2026-03-03': '元宵节',
+        '2026-03-08': '妇女节',
+        '2026-04-04': '清明',
+        '2026-04-05': '清明',
+        '2026-05-01': '劳动节',
+        '2026-06-19': '端午节',
+        '2026-09-25': '中秋节',
+        '2026-10-01': '国庆节',
+        '2026-10-02': '国庆假',
+        '2026-10-03': '国庆假',
+        '2026-12-25': '圣诞节'
+    };
+
+    function getLunarDayChinese(year, monthIndex, day) {
+        try {
+            const S = typeof Solar !== 'undefined' ? Solar : typeof window !== 'undefined' ? window.Solar : null;
+            if (S && typeof S.fromYmd === 'function') {
+                return S.fromYmd(year, monthIndex + 1, day).getLunar().getDayInChinese();
+            }
+        } catch (e) {
+            /* ignore */
+        }
+        return '';
+    }
+
+    function recordDotColorForIso(iso) {
+        const palette = ['#5c6bc0', '#29b6f6', '#26a69a', '#66bb6a', '#ffa726', '#ab47bc', '#ef5350', '#8d6e63', '#ec407a', '#7e57c2'];
+        let h = 2166136261;
+        for (let i = 0; i < iso.length; i++) h = Math.imul(h ^ iso.charCodeAt(i), 16777619);
+        return palette[Math.abs(h) % palette.length];
+    }
+
+    function getDayCellMeta(year, monthIndex, day) {
+        const iso = toIsoDate(year, monthIndex, day);
+        const festName = FEST_2026[iso];
+        const term = SOLAR_TERMS_2026.find((t) => t.m === monthIndex + 1 && t.d === day);
+        const lunar = getLunarDayChinese(year, monthIndex, day);
+        if (festName) return { iso, sub: festName, isFest: true, lunar };
+        if (term) return { iso, sub: term.n, isFest: false, lunar };
+        return { iso, sub: lunar || '', isFest: false, lunar };
+    }
+
+    let currentMonthIndex = 0;
+    let editingIsoDate = null;
+    let editorPhotos = [];
+
+    function pad2(n) { return String(n).padStart(2, '0'); }
+
+    function toIsoDate(year, monthIndex, day) {
+        return `${year}-${pad2(monthIndex + 1)}-${pad2(day)}`;
+    }
+
+    function formatPolaroidDate(iso) {
+        const [y, m, d] = iso.split('-');
+        return `${y}.${m}.${d}`;
+    }
+
+    function formatMonthHeader(iso) {
+        const [y, m] = iso.split('-');
+        return `${y}年${parseInt(m, 10)}月`;
+    }
+
+    function loadAllMemories() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            return raw ? JSON.parse(raw) : {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function saveAllMemories(data) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    function getMemory(iso) {
+        const all = loadAllMemories();
+        return all[iso] || { note: '', photos: [] };
+    }
+
+    function hasMemoryContent(iso) {
+        const m = getMemory(iso);
+        return (m.note && m.note.trim()) || (m.photos && m.photos.length);
+    }
+
+    function saveMemory(iso, note, photos) {
+        const all = loadAllMemories();
+        if ((!note || !note.trim()) && (!photos || !photos.length)) {
+            delete all[iso];
+        } else {
+            all[iso] = { note: note.trim(), photos: photos || [] };
+        }
+        saveAllMemories(all);
+    }
+
+    function isoToMonthIndex(iso) {
+        if (!iso || typeof iso !== 'string' || iso.length < 7) return -1;
+        return parseInt(iso.slice(5, 7), 10) - 1;
+    }
+    function fileToJpegDataURL(file, maxW = 1280, quality = 0.82) {
+        return new Promise((resolve, reject) => {
+            const url = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = () => {
+                try {
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxW) {
+                        h = Math.round((h * maxW) / w);
+                        w = maxW;
+                    }
+                    const c = document.createElement('canvas');
+                    c.width = w;
+                    c.height = h;
+                    const ctx = c.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const data = c.toDataURL('image/jpeg', quality);
+                    URL.revokeObjectURL(url);
+                    resolve(data);
+                } catch (err) {
+                    URL.revokeObjectURL(url);
+                    reject(err);
+                }
+            };
+            img.onerror = () => {
+                URL.revokeObjectURL(url);
+                reject(new Error('decode'));
+            };
+            img.src = url;
+        });
+    }
+
+    function seasonKeyFromMonthIndex(monthIndex) {
+        if (monthIndex === 11 || monthIndex === 0 || monthIndex === 1) return 'winter';
+        if (monthIndex >= 2 && monthIndex <= 4) return 'spring';
+        if (monthIndex >= 5 && monthIndex <= 7) return 'summer';
+        return 'autumn';
+    }
+
+    const REMOTE_PLACEHOLDER = {
+        winter: 'https://placehold.co/1400x1000/e2e8f0/334155/png?text=%E5%86%AC%E5%AD%A3%E6%A0%A1%E5%9B%AD%20%C2%B7%20%E5%8D%8E%E4%B8%9C%E5%B8%88%E5%A4%A7',
+        spring: 'https://placehold.co/1400x1000/dcfce7/14532d/png?text=%E6%98%A5%E5%AD%A3%E6%A0%A1%E5%9B%AD%20%C2%B7%20%E5%8D%8E%E4%B8%9C%E5%B8%88%E5%A4%A7',
+        summer: 'https://placehold.co/1400x1000/e0f2fe/0c4a6e/png?text=%E5%A4%8F%E5%AD%A3%E6%A0%A1%E5%9B%AD%20%C2%B7%20%E5%8D%8E%E4%B8%9C%E5%B8%88%E5%A4%A7',
+        autumn: 'https://placehold.co/1400x1000/ffedd5/9a3412/png?text=%E7%A7%8B%E5%AD%A3%E6%A0%A1%E5%9B%AD%20%C2%B7%20%E5%8D%8E%E4%B8%9C%E5%B8%88%E5%A4%A7'
+    };
+
+    const PHOTO_BASES = ['photos/', 'images/', '照片/', '校园照片/', 'pictures/', 'img/', ''];
+    /** 替换 photos/campus-XX.png 后改此值，避免浏览器继续显示旧缓存图 */
+    const PHOTO_CACHE_BUST = '20260612';
+
+    function withPhotoCacheBust(url) {
+        if (!url || /^https?:\/\//i.test(url)) return url;
+        const sep = url.includes('?') ? '&' : '?';
+        return url + sep + 'cb=' + PHOTO_CACHE_BUST;
+    }
+
+    const SEASON_FILENAMES = {
+        winter: ['校园草坪.jpg', 'lawn.jpg', 'winter.jpg', 'Winter.jpg', 'WINTER.JPG', '冬.jpg', 'winter.jpeg', 'winter.png', 'Winter.png'],
+        spring: ['校园草坪.jpg', 'lawn.jpg', '春.jpg', 'spring.jpg', 'Spring.jpg', 'SPRING.JPG', 'spring.jpeg', 'spring.png'],
+        summer: ['校园草坪.jpg', 'lawn.jpg', '夏.jpg', 'summer.jpg', 'Summer.jpg', 'SUMMER.JPG', 'summer.jpeg', 'summer.png'],
+        autumn: ['校园草坪.jpg', 'lawn.jpg', '秋.jpg', 'autumn.jpg', 'Autumn.jpg', 'AUTUMN.JPG', 'fall.jpg', 'autumn.png']
+    };
+
+    /** 当月底图主文件名：photos/campus-MM.png（1–12）；六月用独立文件名避免缓存与季节兜底图 */
+    function monthPhotoFilenames(monthIndex) {
+        const mm = String(monthIndex + 1).padStart(2, '0');
+        const names = [];
+        names.push(
+            `campus-${mm}.png`,
+            `campus-${mm}.jpg`,
+            `campus-${mm}.jpeg`,
+            `month-${mm}.png`,
+            `month-${mm}.jpg`,
+            `${mm}.png`,
+            `${mm}.jpg`
+        );
+        return names;
+    }
+
+    /** 页面展示：只用 photos/ 下当月文件，避免回退到根目录 夏.jpg 等旧图 */
+    function buildMonthPhotoCandidatesForDisplay(monthIndex) {
+        return monthPhotoFilenames(monthIndex).map((name) => 'photos/' + name);
+    }
+
+    /** 即梦用：先当月主文件名，再按季节兜底文件名 */
+    function buildMonthPhotoCandidatesForJimeng(monthIndex) {
+        const candidates = buildMonthPhotoCandidatesForDisplay(monthIndex).slice();
+        const primary = monthPhotoFilenames(monthIndex);
+        PHOTO_BASES.forEach((base) => {
+            if (base === 'photos/') return;
+            primary.forEach((name) => candidates.push(base + name));
+        });
+        const season = seasonKeyFromMonthIndex(monthIndex);
+        const fall = SEASON_FILENAMES[season];
+        if (fall) {
+            PHOTO_BASES.forEach((base) => fall.forEach((name) => candidates.push(base + name)));
+        }
+        return candidates;
+    }
+
+    function jpegDataUrlFromLoadedImage(im, maxLongEdge = 1536, quality = 0.86) {
+        const w = im.naturalWidth;
+        const h = im.naturalHeight;
+        if (!w || !h) throw new Error('bad size');
+        let tw = w;
+        let th = h;
+        if (w >= h && w > maxLongEdge) {
+            tw = maxLongEdge;
+            th = Math.round((h * maxLongEdge) / w);
+        } else if (h > w && h > maxLongEdge) {
+            th = maxLongEdge;
+            tw = Math.round((w * maxLongEdge) / h);
+        }
+        const c = document.createElement('canvas');
+        c.width = tw;
+        c.height = th;
+        const ctx = c.getContext('2d');
+        if (!ctx) throw new Error('no canvas');
+        ctx.drawImage(im, 0, 0, tw, th);
+        return c.toDataURL('image/jpeg', quality);
+    }
+
+    /** fetch 第一张存在的当月底图 → JPEG Data URL，供即梦 image_urls[0] */
+    async function getMonthBaseImageDataUrlForJimeng(monthIndex) {
+        if (monthIndex < 0 || monthIndex > 11) return null;
+        const list = buildMonthPhotoCandidatesForJimeng(monthIndex);
+        for (let i = 0; i < list.length; i++) {
+            const rel = list[i];
+            try {
+                const abs = new URL(withPhotoCacheBust(rel), window.location.href).href;
+                const r = await fetch(abs, { cache: 'no-store' });
+                if (!r.ok) continue;
+                const blob = await r.blob();
+                if (!blob.type.startsWith('image/')) continue;
+                const obj = URL.createObjectURL(blob);
+                try {
+                    const jpeg = await new Promise((resolve, reject) => {
+                        const im = new Image();
+                        im.onload = () => {
+                            try {
+                                resolve(jpegDataUrlFromLoadedImage(im));
+                            } catch (e) {
+                                reject(e);
+                            }
+                        };
+                        im.onerror = () => reject(new Error('decode'));
+                        im.src = obj;
+                    });
+                    URL.revokeObjectURL(obj);
+                    return jpeg;
+                } catch (e) {
+                    URL.revokeObjectURL(obj);
+                }
+            } catch (e) {
+                /* 下一条候选 */
+            }
+        }
+        console.warn('即梦：未找到可读取的当月底图（请用 http 打开页面，并保证 photos/ 等目录下有对应月份文件）');
+        return null;
+    }
+
+    const LOADER_HIDE_MS = 15000;
+
+    function hideImgLoader(img) {
+        const loader = img.previousElementSibling;
+        if (loader && loader.classList.contains('loader')) loader.style.display = 'none';
+    }
+
+    function scheduleLoaderHide(img) {
+        const id = setTimeout(() => hideImgLoader(img), LOADER_HIDE_MS);
+        img.addEventListener('load', () => clearTimeout(id), { once: true });
+        img.addEventListener('error', () => clearTimeout(id), { once: true });
+    }
+
+    function resolveMonthPhoto(img, monthIndex) {
+        const season = seasonKeyFromMonthIndex(monthIndex);
+        const candidates = buildMonthPhotoCandidatesForDisplay(monthIndex);
+
+        delete img.dataset.fallbackTried;
+        img.classList.remove('is-loaded');
+
+        let i = 0;
+        scheduleLoaderHide(img);
+
+        const tryNext = () => {
+            if (i >= candidates.length) {
+                img.dataset.fallbackTried = '1';
+                const remote = REMOTE_PLACEHOLDER[season];
+                if (remote) img.src = remote;
+                else hideImgLoader(img);
+                return;
+            }
+            const url = withPhotoCacheBust(candidates[i++]);
+            const probe = new Image();
+            probe.onload = () => {
+                img.src = url;
+                img.classList.add('is-loaded');
+                hideImgLoader(img);
+            };
+            probe.onerror = tryNext;
+            probe.src = url;
+        };
+
+        if (!img.dataset.monthPhotoResolveBound) {
+            img.dataset.monthPhotoResolveBound = '1';
+            img.addEventListener('load', function onRealLoad() {
+                if (this.naturalWidth > 0) {
+                    this.classList.add('is-loaded');
+                    hideImgLoader(this);
+                }
+            });
+            img.addEventListener('error', function () {
+                hideImgLoader(this);
+                if (this.dataset.fallbackTried === '1') {
+                    this.classList.remove('is-loaded');
+                    this.removeAttribute('src');
+                }
+            });
+        }
+
+        tryNext();
+    }
+
+    function renderModalPreviews() {
+        const wrap = document.getElementById('modal-preview');
+        wrap.innerHTML = '';
+        editorPhotos.forEach((src, idx) => {
+            const tile = document.createElement('div');
+            tile.className = 'preview-tile';
+            const img = document.createElement('img');
+            img.src = src;
+            img.alt = '';
+            const rm = document.createElement('button');
+            rm.type = 'button';
+            rm.className = 'preview-remove';
+            rm.innerHTML = '&times;';
+            rm.onclick = () => {
+                editorPhotos.splice(idx, 1);
+                renderModalPreviews();
+            };
+            tile.appendChild(img);
+            tile.appendChild(rm);
+            wrap.appendChild(tile);
+        });
+    }
+
+    function openDayModal(isoDate) {
+        editingIsoDate = isoDate;
+        const m = getMemory(isoDate);
+        editorPhotos = (m.photos || []).slice();
+        document.getElementById('modal-note').value = m.note || '';
+        document.getElementById('modal-date-title').textContent = isoDate + ' 的记录';
+        document.getElementById('modal-files').value = '';
+        const mst = document.getElementById('modal-jimeng-status');
+        if (mst) mst.textContent = '';
+        renderModalPreviews();
+        updateFortuneLastHint(isoDate);
+        const modal = document.getElementById('day-modal');
+        modal.classList.add('open');
+        modal.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeDayModal() {
+        const modal = document.getElementById('day-modal');
+        modal.classList.remove('open');
+        modal.setAttribute('aria-hidden', 'true');
+        editingIsoDate = null;
+    }
+
+    function renderMomentsWall() {
+        const container = document.getElementById('moments-content');
+        const all = loadAllMemories();
+        const monthPrefix = monthIsoPrefix(currentMonthIndex);
+        const items = [];
+
+        Object.keys(all)
+            .filter((iso) => iso.startsWith(monthPrefix + '-'))
+            .sort()
+            .reverse()
+            .forEach((iso) => {
+                const entry = all[iso];
+                const photos = entry.photos || [];
+                const note = entry.note || '';
+                photos.forEach((src) => {
+                    const s = typeof src === 'string' ? src.trim() : '';
+                    if (!s) return;
+                    items.push({ iso, src: s, note });
+                });
+            });
+
+        if (!items.length) {
+            container.innerHTML = `<div class="moments-empty">本月（${parseInt(monthPrefix.slice(5), 10)} 月）还没有上传照片。<br>照片墙<strong>只展示本页「照片」里上传的图片</strong>；仅有文字记录不会出现在此。</div>`;
+            return;
+        }
+
+        const parts = [];
+        parts.push(`<div class="moments-month">2026年${currentMonthIndex + 1}月 · 本月</div><div class="moments-grid">`);
+        items.forEach(({ iso, src, note }) => {
+            const safeNote = note.trim()
+                ? `<div class="polaroid-note">${note.trim().replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`
+                : '';
+            parts.push(
+                `<div class="polaroid">
+                    <div class="polaroid-pin"></div>
+                    <div class="polaroid-img-wrap"><img src="${src.replace(/"/g, '&quot;')}" alt=""></div>
+                    <div class="polaroid-date">${formatPolaroidDate(iso)}</div>
+                    ${safeNote}
+                </div>`
+            );
+        });
+        parts.push('</div>');
+        container.innerHTML = parts.join('');
+    }
+
+    function openMomentsView() {
+        renderMomentsWall();
+        const v = document.getElementById('moments-view');
+        v.classList.add('open');
+        v.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeMomentsView() {
+        const v = document.getElementById('moments-view');
+        v.classList.remove('open');
+        v.setAttribute('aria-hidden', 'true');
+    }
+
+    function buildJimengPromptFromMemory(note, photos, opt) {
+        opt = opt || {};
+        void photos;
+        const hasBase = !!opt.hasBase;
+        const n = (note || '').trim().slice(0, 650);
+        if (!n) return '';
+
+        const pixelStyleLock =
+            '整张输出必须与底图保持同一种「复古低分辨率像素风 / 点阵绘」：方块像素清晰、色阶有限、可略带抖动；禁止柔边水彩、禁止厚涂、禁止照片写实、禁止改成平滑矢量插画或日系赛璐璐。';
+
+        if (hasBase) {
+            const taskBlock = [
+                '【任务类型】以第一张参考图为唯一画面基准，做「原地微调式」输出：同一场景、同一构图，只在合理位置根据日记增补日记里提到的具体事物。',
+                '【严禁】更换取景角度或地平线；替换或重画校名建筑；改季节、改天气、改整体色调；把草坪/天空整块换成别的画法；整张重绘成无关新场景。',
+                '【允许】读懂日记中的物体/角色（如橘猫、自行车、人物等），在草坪中前景等自然位置画入 1 个主元素即可，体量适中；光照与底图一致。',
+                '【画风】' + pixelStyleLock,
+                '【融合】主体须像同一幅像素画里原生画出来的，与草地同色阶与阴影；禁止贴纸式粗白描边、禁止剪贴悬浮抠图感。'
+            ].join('');
+
+            return `${taskBlock}日记（据此决定要画入的对象与情境）：${n}`;
+        }
+
+        const campusPixel =
+            '华东师范大学校园户外草坪，单张完整横幅场景，' + pixelStyleLock;
+        return `${campusPixel}根据下列日记安排画面内容（保持像素块绘感）：${n}`;
+    }
+
+    /**
+     * 「底图显示不变」用：请求只出透明底的单一像素风主体，由前端缩小叠在草坪上；下层 season-photo 不被替换。
+     * 是否真有 Alpha 取决于即梦接口返回值，提示词尽量约束。
+     */
+    function buildJimengSpriteLayerPrompt(note, photos, hasBase) {
+        void photos;
+        const n = (note || '').trim().slice(0, 650);
+        if (!n) return '';
+
+        const styleFromBase = hasBase
+            ? '第一张参考图仅为「像素块绘法 / 色阶 / 块大小」参考，禁止把建筑草坪天空复制进输出。'
+            : '主体使用复古低分辨率像素风：方块像素清晰、有限色板。';
+
+        const side = JIMENG_SPRITE_DISPLAY_PX;
+        const inner = Math.round(side * 0.9);
+        const block = [
+            `【输出规格】仅生成一个独立主体（人物、动物或物品），画布其余区域必须完全透明（RGBA 中 alpha=0）。整张输出为<strong>正方形 ${side}×${side} 像素</strong>，主体填满画心。禁止输出整张场景。`,
+            `【构图】主体尽量占满约 ${inner}×${inner} 像素的中心区域，水平垂直居中；禁止白底、灰底、渐变底、展台、阴影纸。`,
+            '【禁止示意底】绝对不要把 Photoshop / 图像软件里表示透明所用的灰白棋盘格画进画面；透明区域必须是真正的空底，不要画格子纹理。',
+            '【画风】' + styleFromBase,
+            '【禁止】粗白描边贴纸、摄影实拍、水彩厚涂、与像素块不一致的平滑矢量。',
+            '【依据】仅根据下列日记文字理解要画的主体，不要臆造日记未提及的内容。'
+        ].join('');
+
+        return `${block}日记：${n}`;
+    }
+
+    /**
+     * 即梦有时把「透明示意棋盘格」画进位图。用边缘泛洪 + 浅色低饱和扩张，把假背景改为真透明（需图片可进 Canvas，跨域失败则跳过）。
+     */
+    async function jimengProcessSpriteTransparency(imageUrl) {
+        const img = new Image();
+        if (!/^data:/i.test(imageUrl)) {
+            img.crossOrigin = 'anonymous';
+        }
+        await new Promise((resolve, reject) => {
+            img.onload = () => resolve();
+            img.onerror = () => reject(new Error('load'));
+            img.src = imageUrl;
+        });
+        const w0 = img.naturalWidth;
+        const h0 = img.naturalHeight;
+        if (!w0 || !h0) return null;
+        const maxSide = 1200;
+        let tw = w0;
+        let th = h0;
+        if (Math.max(w0, h0) > maxSide) {
+            const s = maxSide / Math.max(w0, h0);
+            tw = Math.round(w0 * s);
+            th = Math.round(h0 * s);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = tw;
+        canvas.height = th;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return null;
+        ctx.drawImage(img, 0, 0, tw, th);
+        let imgData;
+        try {
+            imgData = ctx.getImageData(0, 0, tw, th);
+        } catch (e) {
+            console.warn('jimeng sprite: canvas 无法读取像素（跨域），跳过棋盘格去除', e);
+            return null;
+        }
+        const d = imgData.data;
+        const W = tw;
+        const H = th;
+
+        function lum(r, g, b) {
+            return 0.299 * r + 0.587 * g + 0.114 * b;
+        }
+
+        function isBgLike(r, g, b) {
+            const mx = Math.max(r, g, b);
+            const mn = Math.min(r, g, b);
+            const sat = mx - mn;
+            const L = lum(r, g, b);
+            if (L > 198 && sat < 52) return true;
+            if (L > 162 && L < 232 && sat < 48) return true;
+            if (L > 148 && sat < 32) return true;
+            return false;
+        }
+
+        const mark = new Uint8Array(W * H);
+        const q = [];
+        function trySeed(x, y) {
+            if (x < 0 || x >= W || y < 0 || y >= H) return;
+            const idx = y * W + x;
+            if (mark[idx]) return;
+            const i = idx * 4;
+            if (!isBgLike(d[i], d[i + 1], d[i + 2])) return;
+            mark[idx] = 1;
+            q.push(x, y);
+        }
+        for (let x = 0; x < W; x++) {
+            trySeed(x, 0);
+            trySeed(x, H - 1);
+        }
+        for (let y = 0; y < H; y++) {
+            trySeed(0, y);
+            trySeed(W - 1, y);
+        }
+        for (let qi = 0; qi < q.length; ) {
+            const x = q[qi++];
+            const y = q[qi++];
+            const nbs = [
+                [x + 1, y],
+                [x - 1, y],
+                [x, y + 1],
+                [x, y - 1]
+            ];
+            for (let k = 0; k < nbs.length; k++) {
+                const nx = nbs[k][0];
+                const ny = nbs[k][1];
+                if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+                const nidx = ny * W + nx;
+                if (mark[nidx]) continue;
+                const j = nidx * 4;
+                if (!isBgLike(d[j], d[j + 1], d[j + 2])) continue;
+                mark[nidx] = 1;
+                q.push(nx, ny);
+            }
+        }
+
+        for (let pass = 0; pass < 4; pass++) {
+            const next = new Uint8Array(mark);
+            for (let y = 1; y < H - 1; y++) {
+                for (let x = 1; x < W - 1; x++) {
+                    const idx = y * W + x;
+                    if (mark[idx]) continue;
+                    const i = idx * 4;
+                    if (!isBgLike(d[i], d[i + 1], d[i + 2])) continue;
+                    if (mark[idx - 1] || mark[idx + 1] || mark[idx - W] || mark[idx + W]) next[idx] = 1;
+                }
+            }
+            mark.set(next);
+        }
+
+        for (let y = 0; y < H; y++) {
+            for (let x = 0; x < W; x++) {
+                const idx = y * W + x;
+                if (!mark[idx]) continue;
+                const i = idx * 4;
+                d[i + 3] = 0;
+            }
+        }
+        ctx.putImageData(imgData, 0, 0);
+        try {
+            return canvas.toDataURL('image/png');
+        } catch (e2) {
+            console.warn('jimeng sprite: toDataURL 失败', e2);
+            return null;
+        }
+    }
+
+    /** 将任意图裁成「中心铺满」正方形 PNG，边长 JIMENG_SPRITE_DISPLAY_PX，用于叠层与本地缓存 */
+    async function jimengPackSpriteToSquarePng(imageUrl) {
+        const SIZE = JIMENG_SPRITE_DISPLAY_PX;
+        const img = new Image();
+        if (!/^data:/i.test(imageUrl)) {
+            img.crossOrigin = 'anonymous';
+        }
+        await new Promise((resolve, reject) => {
+            img.onload = () => resolve();
+            img.onerror = () => reject(new Error('pack load'));
+            img.src = imageUrl;
+        });
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+        if (!w || !h) return null;
+        const canvas = document.createElement('canvas');
+        canvas.width = SIZE;
+        canvas.height = SIZE;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+        ctx.clearRect(0, 0, SIZE, SIZE);
+        const scale = Math.max(SIZE / w, SIZE / h);
+        const dw = w * scale;
+        const dh = h * scale;
+        const dx = (SIZE - dw) / 2;
+        const dy = (SIZE - dh) / 2;
+        ctx.drawImage(img, dx, dy, dw, dh);
+        try {
+            return canvas.toDataURL('image/png', 0.92);
+        } catch (e) {
+            console.warn('jimeng pack', e);
+            return null;
+        }
+    }
+
+    async function jimengRequestGenerate(body) {
+        const res = await fetch(`${JIMENG_PROXY_BASE}/api/generate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        let data;
+        try {
+            data = await res.json();
+        } catch {
+            data = {};
+        }
+        return { res, data };
+    }
+
+    function jimengApplyImageUrlToOverlay(ov, imageUrl) {
+        return new Promise((resolve, reject) => {
+            const finish = () => {
+                ov.onload = null;
+                ov.onerror = null;
+                resolve();
+            };
+            ov.onload = finish;
+            ov.onerror = () => {
+                ov.onload = null;
+                ov.onerror = null;
+                reject(new Error('生成图在浏览器中加载失败'));
+            };
+            ov.src = imageUrl;
+            if (ov.complete && ov.naturalWidth > 0) finish();
+        });
+    }
+
+    /** 保存某日后：可选以当月底图为第一张参考图，仅结合日记文字调用即梦（不上传用户照片；可关勾选框） */
+    async function runJimengFromDayRecord(iso) {
+        const autoEl = document.getElementById('jimeng-auto-on-save');
+        if (autoEl && !autoEl.checked) {
+            setJimengStatus('已保存。未勾选「保存后自动调用即梦」，草坪大图不会自动生图。');
+            return;
+        }
+        const mem = getMemory(iso);
+        const midx = isoToMonthIndex(iso);
+        let baseDataUrl = null;
+        if (midx >= 0) {
+            baseDataUrl = await getMonthBaseImageDataUrlForJimeng(midx);
+        }
+        const spriteEl = document.getElementById('jimeng-sprite-only');
+        const ghostEl = document.getElementById('jimeng-ghost-overlay');
+        const spriteOnly = !!(spriteEl && spriteEl.checked);
+        const ghostBlend = !!(ghostEl && ghostEl.checked && !spriteOnly);
+
+        const prompt = spriteOnly
+            ? buildJimengSpriteLayerPrompt(mem.note, [], !!baseDataUrl)
+            : buildJimengPromptFromMemory(mem.note, [], { hasBase: !!baseDataUrl });
+        if (!prompt) {
+            setJimengStatus('已保存。即梦仅根据日记文字生成，请先填写日记内容后再保存。');
+            return;
+        }
+        const image_urls = [];
+        if (baseDataUrl) image_urls.push(baseDataUrl);
+        const body = { prompt, force_single: true };
+        if (image_urls.length) body.image_urls = image_urls.slice();
+        /* 不向火山强制输出边长：部分账号/参考图组合会失败；由前端 jimengPackSpriteToSquarePng 压成 JIMENG_SPRITE_DISPLAY_PX 正方形 */
+        if (
+            !spriteOnly &&
+            Number.isFinite(JIMENG_GEN_WIDTH) &&
+            Number.isFinite(JIMENG_GEN_HEIGHT) &&
+            JIMENG_GEN_WIDTH > 0 &&
+            JIMENG_GEN_HEIGHT > 0
+        ) {
+            body.width = Math.round(JIMENG_GEN_WIDTH);
+            body.height = Math.round(JIMENG_GEN_HEIGHT);
+        }
+
+        const ov = document.getElementById('jimeng-result-overlay');
+        const host = document.getElementById('jimeng-drag-host');
+        if (!ov || !host) return;
+
+        if (!spriteOnly) {
+            ov.classList.remove('jimeng-result-overlay--ghost');
+        }
+
+        setJimengStatus(
+            spriteOnly
+                ? `即梦：正在生成透明底小图（前端会压成 ${JIMENG_SPRITE_DISPLAY_PX}×${JIMENG_SPRITE_DISPLAY_PX}）…`
+                : '即梦：正在以当月底图 + 本日记录生成…'
+        );
+        try {
+            let { data } = await jimengRequestGenerate(body);
+            if ((!data.ok || !data.imageUrl) && body.image_urls) {
+                setJimengStatus('即梦：参考图未通过，已改为仅用文字重试…');
+                delete body.image_urls;
+                ({ data } = await jimengRequestGenerate(body));
+            }
+            if (!data.ok || !data.imageUrl) {
+                const msg = (data && data.error) || '生成失败';
+                setJimengStatus(`即梦：${msg}`);
+                if (data && data.upstream) console.warn('Jimeng upstream:', data.upstream);
+                return;
+            }
+            let outUrl = data.imageUrl;
+
+            if (spriteOnly) {
+                setJimengStatus('即梦：正在去除假透明棋盘格…');
+                const cleaned = await jimengProcessSpriteTransparency(data.imageUrl).catch(() => null);
+                if (cleaned) outUrl = cleaned;
+                setJimengStatus(`即梦：正在压成 ${JIMENG_SPRITE_DISPLAY_PX}×${JIMENG_SPRITE_DISPLAY_PX}…`);
+                const packed =
+                    (await jimengPackSpriteToSquarePng(outUrl).catch(() => null)) || (await jimengPackSpriteToSquarePng(data.imageUrl).catch(() => null));
+                const finalUrl = packed || outUrl;
+                if (!/^data:/i.test(finalUrl)) {
+                    setJimengStatus(
+                        '即梦：小图未能转为可长期保存的本地图（多为结果图链接已过期或无法跨域读取）。请更新并重启 jimeng-proxy 后，在本日重新点保存生成。'
+                    );
+                    return;
+                }
+                const store = loadJimengSpriteStore();
+                const prev = store[iso] || {};
+                store[iso] = {
+                    dataUrl: finalUrl,
+                    xPct: typeof prev.xPct === 'number' ? prev.xPct : 50,
+                    yPct: typeof prev.yPct === 'number' ? prev.yPct : 50
+                };
+                saveJimengSpriteStore(store);
+                const verify = loadJimengSpriteStore()[iso];
+                if (!verify || !verify.dataUrl) {
+                    setJimengStatus('即梦：小图未能写入本地（可能 localStorage 已满或被禁用）');
+                    return;
+                }
+                ov.classList.remove('is-visible', 'jimeng-result-overlay--ghost');
+                ov.removeAttribute('src');
+                host.setAttribute('aria-hidden', 'true');
+                if (isoToMonthIndex(iso) === currentMonthIndex) {
+                    renderMonth(currentMonthIndex);
+                }
+                setJimengStatus(
+                    `即梦：已保存「${iso}」小图（${JIMENG_SPRITE_DISPLAY_PX}×${JIMENG_SPRITE_DISPLAY_PX}）` +
+                        (isoToMonthIndex(iso) !== currentMonthIndex ? '；请切回该月查看' : '，已显示在日历对应日期格内')
+                );
+                return;
+            }
+
+            await jimengApplyImageUrlToOverlay(ov, outUrl);
+            if (ghostBlend) ov.classList.add('jimeng-result-overlay--ghost');
+            ov.classList.add('is-visible');
+            host.setAttribute('aria-hidden', 'false');
+            const px =
+                ov.naturalWidth > 0 && ov.naturalHeight > 0 ? ` · 本张 ${ov.naturalWidth}×${ov.naturalHeight}px` : '';
+            const req =
+                Number.isFinite(JIMENG_GEN_WIDTH) &&
+                Number.isFinite(JIMENG_GEN_HEIGHT) &&
+                JIMENG_GEN_WIDTH > 0 &&
+                JIMENG_GEN_HEIGHT > 0
+                    ? `（已请求 ${Math.round(JIMENG_GEN_WIDTH)}×${Math.round(JIMENG_GEN_HEIGHT)}）`
+                    : '（输出尺寸由即梦默认）';
+            setJimengStatus(
+                ghostBlend ? `即梦：已半透明叠层${px}${req}` : `即梦：已更新预览叠层${px}${req}`
+            );
+        } catch (e) {
+            const msg = e && e.message ? e.message : String(e);
+            setJimengStatus(
+                msg === 'Failed to fetch'
+                    ? '即梦：连不上代理，请确认 jimeng-proxy 已 npm start'
+                    : `即梦：${msg}`
+            );
+        }
+    }
+
+    function setJimengStatus(text) {
+        const t = text || '';
+        const line = document.getElementById('jimeng-status-line');
+        const modalSt = document.getElementById('modal-jimeng-status');
+        if (line) {
+            line.textContent = t;
+            line.classList.remove('simple-jimeng-status--ok', 'simple-jimeng-status--warn');
+        }
+        if (modalSt) modalSt.textContent = t;
+    }
+
+    /** 启动时检测本地 jimeng-proxy 与火山密钥是否已配置（不发起扣费生图） */
+    async function probeJimengProxy() {
+        const line = document.getElementById('jimeng-status-line');
+        if (!line) return;
+        line.classList.remove('simple-jimeng-status--ok', 'simple-jimeng-status--warn');
+        try {
+            const res = await fetch(`${JIMENG_PROXY_BASE}/api/health`, { method: 'GET', cache: 'no-store' });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data.ok === false) {
+                line.textContent = '即梦 4.6：代理无有效响应，请在 jimeng-proxy 目录执行 npm start';
+                line.classList.add('simple-jimeng-status--warn');
+                return;
+            }
+            if (!data.keysConfigured) {
+                line.textContent =
+                    '即梦 4.6：代理已启动但未检测到密钥，请设置 VOLC_ACCESSKEY / VOLC_SECRETKEY 后重启代理';
+                line.classList.add('simple-jimeng-status--warn');
+                return;
+            }
+            const rk = data.reqKey || 'jimeng_seedream46_cvtob';
+            line.textContent = `即梦 4.6：本地代理已连接 · ${rk}`;
+            line.classList.add('simple-jimeng-status--ok');
+        } catch (e) {
+            line.textContent = `即梦 4.6：无法连接 ${JIMENG_PROXY_BASE}，请先启动 jimeng-proxy（npm start）`;
+            line.classList.add('simple-jimeng-status--warn');
+        }
+    }
+
+    function clearJimengOverlay() {
+        const ov = document.getElementById('jimeng-result-overlay');
+        const host = document.getElementById('jimeng-drag-host');
+        if (!ov) return;
+        ov.classList.remove('is-visible', 'jimeng-result-overlay--ghost');
+        if (host) host.setAttribute('aria-hidden', 'true');
+        window.setTimeout(() => {
+            ov.removeAttribute('src');
+            setJimengStatus('');
+        }, 580);
+    }
+
+    function renderMonth(idx) {
+        currentMonthIndex = idx;
+        const ovFull = document.getElementById('jimeng-result-overlay');
+        const hostFull = document.getElementById('jimeng-drag-host');
+        if (ovFull && hostFull && ovFull.classList.contains('is-visible')) {
+            ovFull.classList.remove('is-visible', 'jimeng-result-overlay--ghost');
+            hostFull.setAttribute('aria-hidden', 'true');
+            ovFull.removeAttribute('src');
+        }
+
+        const m = months[idx];
+        document.getElementById('month-display').innerText = m.code;
+        const enEl = document.getElementById('cal-month-en');
+        const numEl = document.getElementById('cal-month-num');
+        if (enEl) enEl.textContent = m.en;
+        if (numEl) numEl.textContent = '/' + String(idx + 1).padStart(2, '0');
+
+        const sk = seasonKeyFromMonthIndex(idx);
+        const stage = document.getElementById('main-stage');
+        stage.classList.remove('morandi-winter', 'morandi-spring', 'morandi-summer', 'morandi-autumn');
+        stage.classList.add('morandi-' + sk);
+
+        document.querySelectorAll('.photo-layer.month-photo-layer').forEach((l) => {
+            l.classList.toggle('active', l.getAttribute('data-month-index') === String(idx));
+        });
+
+        const curImg = document.querySelector(`.photo-layer.month-photo-layer[data-month-index="${idx}"] img.season-photo`);
+        if (curImg) resolveMonthPhoto(curImg, idx);
+
+        const prevBtn = document.getElementById('month-prev');
+        const nextBtn = document.getElementById('month-next');
+        if (prevBtn) prevBtn.disabled = idx <= 0;
+        if (nextBtn) nextBtn.disabled = idx >= 11;
+
+        const grid = document.getElementById('days-grid');
+        let html = weekdayMonFirst
+            .map((d, i) => `<div class="simple-weekday${i >= 5 ? ' simple-weekday--wknd' : ''}">${d}</div>`)
+            .join('');
+
+        const firstDow = new Date(2026, idx, 1).getDay();
+        const mondayPad = (firstDow + 6) % 7;
+        const totalDays = new Date(2026, idx + 1, 0).getDate();
+
+        for (let i = 0; i < mondayPad; i++) {
+            html += '<div class="simple-cell-placeholder" aria-hidden="true"></div>';
+        }
+        for (let d = 1; d <= totalDays; d++) {
+            const meta = getDayCellMeta(2026, idx, d);
+            const { iso, isFest } = meta;
+            const hasMem = hasMemoryContent(iso);
+            const spriteUrl = getJimengSpriteDataUrl(iso);
+            const hasSprite = !!spriteUrl;
+            const dow = new Date(2026, idx, d).getDay();
+            const isWeekend = dow === 0 || dow === 6;
+            const festCls = isFest ? ' simple-cell--fest' : '';
+            const wkDay = isWeekend ? ' simple-day--weekend' : '';
+            const cls = `simple-cell day-clickable${hasMem ? ' has-memory' : ''}${hasSprite ? ' has-jimeng-sprite' : ''}${festCls}`;
+            let innerHtml;
+            if (hasSprite) {
+                const safeSrc = spriteUrl.replace(/"/g, '&quot;');
+                innerHtml = `<div class="simple-cell-inner simple-cell-inner--sprite">
+                    <div class="simple-cell-thumb"><img src="${safeSrc}" alt="" decoding="async"></div>
+                </div>`;
+            } else {
+                const dotHtml = hasMem
+                    ? `<span class="simple-record-dot" style="background:${recordDotColorForIso(iso)}" title="有记录" aria-label="有记录"></span>`
+                    : '';
+                innerHtml = `<div class="simple-cell-inner">
+                    <span class="simple-day${wkDay}">${d}</span>
+                    ${dotHtml}
+                </div>`;
+            }
+            html += `<div class="${cls}" data-iso="${iso}" role="button" tabindex="0">${innerHtml}</div>`;
+        }
+
+        grid.innerHTML = html;
+
+        grid.querySelectorAll('.day-clickable').forEach((el) => {
+            const onActivate = () => {
+                const iso = el.getAttribute('data-iso');
+                openDayModal(iso);
+            };
+            el.addEventListener('click', onActivate);
+            el.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onActivate();
+                }
+            });
+        });
+
+        renderJimengSpritesForMonth(idx);
+    }
+
+    function init() {
+        initFortuneOverlay();
+        initJimengSpritesLayerDrag();
+
+        document.querySelectorAll('.photo-layer.month-photo-layer img.season-photo').forEach((img) => {
+            const mi = parseInt(img.getAttribute('data-month-index'), 10);
+            if (!Number.isNaN(mi)) resolveMonthPhoto(img, mi);
+        });
+
+        const prevBtn = document.getElementById('month-prev');
+        const nextBtn = document.getElementById('month-next');
+        if (prevBtn) {
+            prevBtn.addEventListener('click', () => {
+                if (currentMonthIndex > 0) renderMonth(currentMonthIndex - 1);
+            });
+        }
+        if (nextBtn) {
+            nextBtn.addEventListener('click', () => {
+                if (currentMonthIndex < 11) renderMonth(currentMonthIndex + 1);
+            });
+        }
+
+        document.getElementById('open-moments-btn').onclick = openMomentsView;
+        document.getElementById('moments-back').onclick = closeMomentsView;
+        document.getElementById('moments-refresh').onclick = () => renderMomentsWall();
+        document.getElementById('open-cards-wall-btn').onclick = openCardsWallView;
+        document.getElementById('cards-wall-back').onclick = closeCardsWallView;
+        document.getElementById('cards-wall-refresh').onclick = () => renderCardsWall();
+
+        document.getElementById('modal-close-x').onclick = closeDayModal;
+        document.getElementById('day-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'day-modal') closeDayModal();
+        });
+
+        document.getElementById('modal-files').addEventListener('change', async (e) => {
+            const files = e.target.files;
+            if (!files.length) return;
+            for (let i = 0; i < files.length; i++) {
+                try {
+                    const data = await fileToJpegDataURL(files[i]);
+                    editorPhotos.push(data);
+                } catch (err) {
+                    console.warn(err);
+                }
+            }
+            e.target.value = '';
+            renderModalPreviews();
+        });
+
+        document.getElementById('modal-save').onclick = async () => {
+            if (!editingIsoDate) return;
+            const saveBtn = document.getElementById('modal-save');
+            const savedIso = editingIsoDate;
+            const note = document.getElementById('modal-note').value;
+            saveMemory(savedIso, note, editorPhotos);
+            renderMonth(currentMonthIndex);
+            saveBtn.disabled = true;
+            try {
+                await runJimengFromDayRecord(savedIso);
+            } finally {
+                saveBtn.disabled = false;
+                closeDayModal();
+            }
+        };
+
+        document.getElementById('modal-clear-day').onclick = () => {
+            if (!editingIsoDate) return;
+            if (!confirm('确定清空这一天的文字、照片与即梦小图？')) return;
+            removeJimengSpriteForIso(editingIsoDate);
+            removeFortuneForIso(editingIsoDate);
+            saveMemory(editingIsoDate, '', []);
+            editorPhotos = [];
+            document.getElementById('modal-note').value = '';
+            renderModalPreviews();
+            closeDayModal();
+            renderMonth(currentMonthIndex);
+        };
+
+        const jClr = document.getElementById('jimeng-clear-overlay');
+        if (jClr) jClr.addEventListener('click', clearJimengOverlay);
+
+        renderMonth(0);
+        void probeJimengProxy();
+    }
+
+    window.onload = init;
+</script>
+</body>
+</html>

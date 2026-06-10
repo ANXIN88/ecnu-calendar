@@ -1,0 +1,37 @@
+华师大 2026 校园月历 — 程序结构说明
+================================
+
+【项目位置】
+C:\Users\22492\Desktop\日历
+
+【核心代码文件】
+1. index.html          — 整个网页（界面 + 样式 + 全部功能逻辑，约 3700 行）
+2. jimeng-proxy/       — 即梦 4.6 本地代理（需 Node.js）
+   - server.mjs        — 代理服务主程序
+   - start.bat         — 启动脚本（在此填写火山密钥）
+   - package.json      — 依赖配置
+
+【资源文件】
+- photos/             — 十二个月底图 campus-01 ~ campus-12
+- assets/             — 抽卡背面图案 fortune-card-back-*.png
+
+【如何运行】
+1. 打开月历（推荐 http 方式）：
+   cd C:\Users\22492\Desktop\日历
+   npx serve -l 5500
+   浏览器访问 http://127.0.0.1:5500
+
+2. 即梦生图（可选）：
+   编辑 jimeng-proxy\start.bat 填入 VOLC_ACCESSKEY / VOLC_SECRETKEY
+   双击 start.bat 启动代理
+   月历页底部应显示「本地代理已连接」
+
+【功能模块（均在 index.html 内）】
+- 月历切换、日记记录、照片墙 MOMENTS
+- 今日抽卡、卡牌墙 CARDS
+- 即梦 4.6 小图/叠层生成
+- localStorage 本地存储
+
+【完整代码包】
+已打包至桌面：华师大2026日历-完整代码.zip
+（不含 node_modules，解压后在 jimeng-proxy 目录执行 npm install）

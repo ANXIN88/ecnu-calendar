@@ -1,0 +1,11 @@
+{
+  "name": "ecnu-calendar-jimeng-proxy",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@volcengine/openapi": "^1.36.1"
+  }
+}

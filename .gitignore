@@ -1,0 +1,8 @@
+jimeng-proxy/node_modules/
+jimeng-proxy/.env
+.env
+*.log
+.DS_Store
+Thumbs.db
+十二个月的照片/
+十二个月校园风景/
